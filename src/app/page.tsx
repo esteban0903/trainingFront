@@ -27,20 +27,20 @@ import {
 
 const HISTORICAL_MONTHS = [
   { label: "Jul 2025", date: "2025-07-07", monthKey: "2025-07" },
-  { label: "Aug 2025", date: "2025-08-01", monthKey: "2025-08" },
+  { label: "Aug 2025", date: "2025-08-04", monthKey: "2025-08" },
   { label: "Sep 2025", date: "2025-09-01", monthKey: "2025-09" },
-  { label: "Oct 2025", date: "2025-10-01", monthKey: "2025-10" },
-  { label: "Nov 2025", date: "2025-11-01", monthKey: "2025-11" },
+  { label: "Oct 2025", date: "2025-10-06", monthKey: "2025-10" },
+  { label: "Nov 2025", date: "2025-11-03", monthKey: "2025-11" },
   { label: "Dec 2025", date: "2025-12-01", monthKey: "2025-12" },
-  { label: "Jan 2026", date: "2026-01-01", monthKey: "2026-01" },
-  { label: "Feb 2026", date: "2026-02-01", monthKey: "2026-02" },
-  { label: "Mar 2026", date: "2026-03-01", monthKey: "2026-03" },
-  { label: "Apr 2026", date: "2026-04-01", monthKey: "2026-04" },
-  { label: "May 2026", date: "2026-05-01", monthKey: "2026-05" },
+  { label: "Jan 2026", date: "2026-01-05", monthKey: "2026-01" },
+  { label: "Feb 2026", date: "2026-02-02", monthKey: "2026-02" },
+  { label: "Mar 2026", date: "2026-03-02", monthKey: "2026-03" },
+  { label: "Apr 2026", date: "2026-04-06", monthKey: "2026-04" },
+  { label: "May 2026", date: "2026-05-04", monthKey: "2026-05" },
   { label: "Jun 2026", date: "2026-06-01", monthKey: "2026-06" },
-  { label: "Jul 2026", date: "2026-07-01", monthKey: "2026-07" },
-  { label: "Aug 2026", date: "2026-08-01", monthKey: "2026-08" },
-  { label: "Sep 2026", date: "2026-09-01", monthKey: "2026-09" },
+  { label: "Jul 2026", date: "2026-07-06", monthKey: "2026-07" },
+  { label: "Aug 2026", date: "2026-08-03", monthKey: "2026-08" },
+  { label: "Sep 2026", date: "2026-09-07", monthKey: "2026-09" },
 ];
 
 function DashboardContent() {
@@ -287,7 +287,10 @@ function DashboardContent() {
           <span className="hidden sm:inline">Month:</span>
         </span>
         {HISTORICAL_MONTHS.map((m) => {
-          const currentRef = viewMode === "week" ? weekData?.week_start : monthData?.first_day;
+          const currentRef =
+            viewMode === "week"
+              ? weekData?.days?.[3]?.date || weekData?.week_start
+              : monthData?.first_day;
           const isSelected = currentRef?.startsWith(m.monthKey);
           return (
             <button
