@@ -399,7 +399,7 @@ function DashboardContent() {
             </div>
             <div className="mt-2">
               <span className="text-xl sm:text-2xl font-black text-white">
-                {activeSummary.total_calories.toLocaleString()}
+                {activeSummary.total_calories?.toLocaleString() ?? 0}
               </span>
               <span className="text-[11px] text-gray-400 block mt-0.5">kcal burned</span>
             </div>
@@ -439,7 +439,7 @@ function DashboardContent() {
                 <div key={i} className="h-64 bg-[#12151D] rounded-2xl animate-pulse border border-white/5" />
               ))}
             </div>
-          ) : !weekData ? null : (
+          ) : !weekData || !Array.isArray(weekData.days) ? null : (
             <div className="grid grid-cols-1 md:grid-cols-7 gap-3">
               {weekData.days.map((day) => {
                 const hasActivities = day.activities.length > 0;
@@ -549,7 +549,7 @@ function DashboardContent() {
                 <div key={i} className="h-24 sm:h-32 bg-[#12151D] rounded-2xl animate-pulse border border-white/5" />
               ))}
             </div>
-          ) : !monthData ? null : (
+          ) : !monthData || !Array.isArray(monthData.weeks) ? null : (
             <div className="bg-[#12151D] rounded-2xl sm:rounded-3xl p-2 sm:p-5 border border-white/10 shadow-xl space-y-1.5 sm:space-y-2">
               {/* Day of week headers */}
               <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center pb-2 border-b border-white/5">

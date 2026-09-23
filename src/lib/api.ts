@@ -277,7 +277,11 @@ export async function fetchWeekCalendar(dateStr?: string, activityType?: string)
   const qs = params.toString() ? `?${params.toString()}` : "";
   const res = await fetch(`${API_BASE}/calendar/week${qs}`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to fetch week calendar");
-  return res.json();
+  const data = await res.json();
+  if (!data || !Array.isArray(data.days)) {
+    throw new Error("Invalid response format from week calendar API");
+  }
+  return data;
 }
 
 export async function fetchMonthCalendar(dateStr?: string, activityType?: string): Promise<MonthCalendarResponse> {
@@ -287,7 +291,11 @@ export async function fetchMonthCalendar(dateStr?: string, activityType?: string
   const qs = params.toString() ? `?${params.toString()}` : "";
   const res = await fetch(`${API_BASE}/calendar/month${qs}`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to fetch month calendar");
-  return res.json();
+  const data = await res.json();
+  if (!data || !Array.isArray(data.weeks)) {
+    throw new Error("Invalid response format from month calendar API");
+  }
+  return data;
 }
 
 export async function fetchActivityDetail(id: number | string): Promise<ActivityDetailResponse> {
