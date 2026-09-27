@@ -2,7 +2,7 @@
 
 import { useEffect, useState, use, Suspense } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Calendar,
@@ -29,7 +29,35 @@ import { fetchActivityDetail, ActivityDetailResponse, BACKEND_URL } from "@/lib/
 
 function ActivityDetailContent({ id }: { id: string }) {
   const searchParams = useSearchParams();
-  const fromDate = searchParams.get("from");
+  const router = useRouter();
+
+  const fromParam = searchParams.get("from");
+  const bracketParam = searchParams.get("bracket");
+  const dateParam = searchParams.get("date");
+
+  // Determine back navigation href and human-readable label
+  let backLabel = "Back to Calendar";
+  let fallbackHref = "/";
+
+  if (fromParam === "running") {
+    backLabel = bracketParam ? `Back to ${bracketParam} Running` : "Back to Running";
+    fallbackHref = bracketParam ? `/running?bracket=${encodeURIComponent(bracketParam)}` : "/running";
+  } else if (fromParam === "calendar" || (fromParam && fromParam.includes("-"))) {
+    const targetDate = dateParam || (fromParam !== "calendar" ? fromParam : null);
+    backLabel = "Back to Calendar";
+    fallbackHref = targetDate ? `/?date=${targetDate}` : "/";
+  } else if (dateParam) {
+    backLabel = "Back to Calendar";
+    fallbackHref = `/?date=${dateParam}`;
+  }
+
+  const handleBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(fallbackHref);
+    }
+  };
 
   const [activity, setActivity] = useState<ActivityDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,13 +94,14 @@ function ActivityDetailContent({ id }: { id: string }) {
     return (
       <div className="p-8 text-center bg-[#12151D] rounded-2xl border border-white/10 space-y-4">
         <p className="text-red-400 font-medium">{error || "Activity not found"}</p>
-        <Link
-          href={fromDate ? `/?date=${fromDate}` : "/"}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold transition-colors"
+        <button
+          type="button"
+          onClick={handleBack}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Calendar</span>
-        </Link>
+          <span>{backLabel}</span>
+        </button>
       </div>
     );
   }
@@ -81,15 +110,16 @@ function ActivityDetailContent({ id }: { id: string }) {
 
   return (
     <div className="space-y-6 sm:space-y-8 animate-fadeIn">
-      {/* Back button - Preserves the viewed week/date! */}
+      {/* Back button - Preserves context (running hub or calendar date) */}
       <div>
-        <Link
-          href={fromDate ? `/?date=${fromDate}` : "/"}
-          className="inline-flex items-center gap-2 text-xs font-semibold text-gray-400 hover:text-white transition-colors group"
+        <button
+          type="button"
+          onClick={handleBack}
+          className="inline-flex items-center gap-2 text-xs font-semibold text-gray-400 hover:text-white transition-colors group cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-          <span>Back to Calendar</span>
-        </Link>
+          <span>{backLabel}</span>
+        </button>
       </div>
 
       {/* Header Banner */}

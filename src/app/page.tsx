@@ -507,7 +507,7 @@ function DashboardContent() {
                           return (
                             <Link
                               key={act.id}
-                              href={`/activities/${act.id}?from=${weekData.week_start}`}
+                              href={`/activities/${act.id}?from=calendar&date=${weekData.week_start}`}
                               className={`block p-2.5 rounded-xl border transition-all hover:scale-[1.02] active:scale-[0.98] ${
                                 isRun
                                   ? "bg-cyan-950/40 hover:bg-cyan-950/70 border-cyan-800/40 text-cyan-200"
@@ -636,7 +636,7 @@ function DashboardContent() {
                                 return (
                                   <Link
                                     key={act.id}
-                                    href={`/activities/${act.id}?from=${day.date}`}
+                                    href={`/activities/${act.id}?from=calendar&date=${day.date}`}
                                     className="block w-full py-0.5 sm:py-1 px-0.5 bg-gradient-to-b from-cyan-500/30 to-cyan-500/15 hover:from-cyan-500/40 hover:to-cyan-500/25 text-cyan-200 border border-cyan-500/50 rounded-md sm:rounded-lg text-center shadow-sm transition-all hover:scale-105 active:scale-95"
                                     title={`${act.name} (${act.start_time}) - ${act.details?.distance_km} km`}
                                   >
@@ -653,7 +653,7 @@ function DashboardContent() {
                               return (
                                 <Link
                                   key={act.id}
-                                  href={`/activities/${act.id}?from=${day.date}`}
+                                  href={`/activities/${act.id}?from=calendar&date=${day.date}`}
                                   className={`block p-1 sm:p-1.5 rounded-lg text-[10px] sm:text-[11px] font-semibold truncate transition-colors hover:brightness-125 ${
                                     isRun
                                       ? "bg-cyan-950/70 text-cyan-300 border border-cyan-800/40"

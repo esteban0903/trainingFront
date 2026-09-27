@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Footprints,
   Trophy,
@@ -45,7 +46,10 @@ import {
 
 const ITEMS_PER_PAGE = 10;
 
-export default function RunningAnalyticsPage() {
+function RunningAnalyticsContent() {
+  const searchParams = useSearchParams();
+  const urlBracket = searchParams.get("bracket");
+
   const [data, setData] = useState<RunningAnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -80,10 +84,66 @@ export default function RunningAnalyticsPage() {
     load();
   }, []);
 
+  // Synchronize modal state with URL query parameter (for direct links, phone back button, etc.)
+  useEffect(() => {
+    if (data?.distance_brackets) {
+      if (urlBracket) {
+        const match = data.distance_brackets.find(
+          (b) => b.bracket.toUpperCase() === urlBracket.toUpperCase()
+        );
+        if (match) {
+          setModalBracket(match);
+        }
+      } else {
+        setModalBracket(null);
+      }
+    }
+  }, [data, urlBracket]);
+
+  // Window popstate listener for phone back button navigation
+  useEffect(() => {
+    const handlePopState = () => {
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        const bParam = params.get("bracket");
+        if (data?.distance_brackets) {
+          if (bParam) {
+            const match = data.distance_brackets.find(
+              (b) => b.bracket.toUpperCase() === bParam.toUpperCase()
+            );
+            setModalBracket(match || null);
+          } else {
+            setModalBracket(null);
+          }
+        }
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [data]);
+
+  const openBracketModal = (b: DistanceBracketItem) => {
+    setModalBracket(b);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("bracket", b.bracket);
+      window.history.pushState(null, "", url.toString());
+    }
+  };
+
+  const closeBracketModal = () => {
+    setModalBracket(null);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("bracket");
+      window.history.pushState(null, "", url.toString());
+    }
+  };
+
   // Close modal on Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setModalBracket(null);
+      if (e.key === "Escape") closeBracketModal();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
@@ -311,7 +371,7 @@ export default function RunningAnalyticsPage() {
             </span>
             {summary.all_time_best_pace_activity_id ? (
               <Link
-                href={`/activities/${summary.all_time_best_pace_activity_id}`}
+                href={`/activities/${summary.all_time_best_pace_activity_id}?from=running`}
                 className="text-[11px] text-cyan-400 hover:underline block mt-0.5 truncate"
               >
                 View record run →
@@ -390,7 +450,7 @@ export default function RunningAnalyticsPage() {
           {distance_brackets.map((b) => (
             <div
               key={b.bracket}
-              onClick={() => setModalBracket(b)}
+              onClick={() => openBracketModal(b)}
               className="p-3.5 rounded-2xl border border-white/10 hover:border-cyan-500/50 bg-[#12151D] hover:bg-[#151A26] transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between hover:scale-[1.02] active:scale-95 shadow-md group"
             >
               <div>
@@ -453,7 +513,10 @@ export default function RunningAnalyticsPage() {
 
       {/* POP-UP MODAL FOR DISTANCE BRACKET RUNS */}
       {modalBracket && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fadeIn">
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fadeIn"
+          onClick={closeBracketModal}
+        >
           {/* Modal Container */}
           <div
             className="bg-[#12151D] border border-cyan-500/40 rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-scaleUp"
@@ -482,7 +545,7 @@ export default function RunningAnalyticsPage() {
 
               {/* Close Button */}
               <button
-                onClick={() => setModalBracket(null)}
+                onClick={closeBracketModal}
                 className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10 transition-colors"
                 title="Close (Esc)"
               >
@@ -553,7 +616,7 @@ export default function RunningAnalyticsPage() {
                         </td>
                         <td className="py-3 px-3 text-right">
                           <Link
-                            href={`/activities/${r.id}`}
+                            href={`/activities/${r.id}?from=running&bracket=${encodeURIComponent(modalBracket.bracket)}`}
                             className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 px-2.5 py-1.5 rounded-lg border border-cyan-500/20 hover:border-cyan-500/40 transition-colors"
                           >
                             <span>Open</span>
@@ -571,7 +634,7 @@ export default function RunningAnalyticsPage() {
             <div className="p-4 border-t border-white/5 bg-[#0A0C10] flex items-center justify-between text-xs text-gray-400">
               <span>Showing all {modalBracket.runs_count} runs in {modalBracket.bracket}</span>
               <button
-                onClick={() => setModalBracket(null)}
+                onClick={closeBracketModal}
                 className="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold transition-all text-xs"
               >
                 Close
@@ -963,8 +1026,8 @@ export default function RunningAnalyticsPage() {
                     </td>
                     <td className="py-3 px-3 sm:px-4 text-right whitespace-nowrap">
                       <Link
-                        href={`/activities/${run.id}`}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 px-2 py-1 rounded-lg border border-cyan-500/20 hover:border-cyan-500/40 transition-colors"
+                        href={`/activities/${run.id}?from=running${run.distance_bracket ? `&bracket=${encodeURIComponent(run.distance_bracket)}` : ""}`}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 px-2.5 py-1 rounded-lg border border-cyan-500/20 hover:border-cyan-500/40 transition-colors"
                       >
                         <span>Splits</span>
                         <ChevronRight className="w-3 h-3" />
@@ -1002,7 +1065,6 @@ export default function RunningAnalyticsPage() {
                 <div className="flex items-center gap-1 px-1">
                   {[...Array(totalPages)].map((_, i) => {
                     const pageNum = i + 1;
-                    // Show first, last, and pages around current
                     if (
                       pageNum === 1 ||
                       pageNum === totalPages ||
@@ -1050,5 +1112,25 @@ export default function RunningAnalyticsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function RunningAnalyticsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-8 animate-fadeIn max-w-7xl mx-auto">
+          <div className="h-20 bg-[#12151D] rounded-3xl animate-pulse border border-white/5" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {[...Array(10)].map((_, i) => (
+              <div key={i} className="h-28 bg-[#12151D] rounded-2xl animate-pulse border border-white/5" />
+            ))}
+          </div>
+          <div className="h-72 bg-[#12151D] rounded-3xl animate-pulse border border-white/5" />
+        </div>
+      }
+    >
+      <RunningAnalyticsContent />
+    </Suspense>
   );
 }
