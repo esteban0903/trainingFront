@@ -352,3 +352,90 @@ export async function triggerGarminSync(startDate?: string): Promise<any> {
   return res.json();
 }
 
+export interface DistanceBracketItem {
+  bracket: string;
+  runs_count: number;
+  total_km: number;
+  best_time_seconds: number;
+  best_time_formatted: string;
+  best_time_date: string;
+  best_time_activity_id: number;
+  best_pace_sec_km: number;
+  best_pace_formatted: string;
+  best_pace_date: string;
+  best_pace_activity_id: number;
+  average_hr: number | null;
+  average_cadence: number | null;
+  average_calories: number | null;
+}
+
+export interface WeeklyWorkloadItem {
+  week_start: string;
+  week_end: string;
+  week_label: string;
+  distance_km: number;
+  runs_count: number;
+  total_minutes: number;
+  volume_change_pct: number | null;
+  overload_flag: "SAFE" | "MODERATE" | "SPIKE" | "REDUCED";
+}
+
+export interface MonthlyWorkloadItem {
+  month_key: string;
+  month_label: string;
+  distance_km: number;
+  runs_count: number;
+  total_hours: number;
+  avg_pace_formatted: string;
+  average_hr: number | null;
+}
+
+export interface RunLogItem {
+  id: number;
+  garmin_activity_id: number;
+  name: string;
+  date: string;
+  date_formatted: string;
+  time: string;
+  distance_km: number;
+  distance_bracket: string;
+  duration_seconds: number;
+  duration_formatted: string;
+  pace_sec_km: number;
+  pace_formatted: string;
+  average_hr: number | null;
+  max_hr: number | null;
+  cadence: number | null;
+  elevation_gain_m: number | null;
+  calories: number | null;
+}
+
+export interface RunningAnalyticsResponse {
+  summary: {
+    total_runs: number;
+    total_distance_km: number;
+    total_duration_hours: number;
+    total_calories: number;
+    all_time_best_pace: string | null;
+    all_time_best_pace_activity_id: number | null;
+    longest_run_km: number;
+    longest_run_activity_id: number | null;
+    longest_run_date: string | null;
+    peak_weekly_km: number;
+    peak_week_label: string;
+    peak_monthly_km: number;
+    peak_month_label: string;
+    workload_status: string;
+  };
+  distance_brackets: DistanceBracketItem[];
+  weekly_workload: WeeklyWorkloadItem[];
+  monthly_workload: MonthlyWorkloadItem[];
+  history: RunLogItem[];
+}
+
+export async function fetchRunningAnalytics(): Promise<RunningAnalyticsResponse> {
+  const res = await fetch(`${API_BASE}/running/analytics`, { cache: "no-store" });
+  if (!res.ok) throw new Error("Failed to fetch running analytics");
+  return res.json();
+}
+

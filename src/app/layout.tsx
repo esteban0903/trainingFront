@@ -1,6 +1,6 @@
 import "./globals.css";
 import Link from "next/link";
-import { Activity, Dumbbell, Sparkles, Settings, RefreshCw } from "lucide-react";
+import { Activity, Dumbbell, Footprints, Settings, RefreshCw } from "lucide-react";
 
 export const metadata = {
   title: "Garmin Training Analytics | Running & Gym",
@@ -50,11 +50,11 @@ export default function RootLayout({
                 <span>Exercises</span>
               </Link>
               <Link
-                href="/recommendations"
+                href="/running"
                 className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
               >
-                <Sparkles className="w-4 h-4 text-purple-400" />
-                <span>Recommendations</span>
+                <Footprints className="w-4 h-4 text-emerald-400" />
+                <span>Running</span>
               </Link>
               <Link
                 href="/settings"
@@ -101,11 +101,11 @@ export default function RootLayout({
             <span className="text-[10px] font-semibold">Exercises</span>
           </Link>
           <Link
-            href="/recommendations"
-            className="flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-gray-300 hover:text-purple-400 transition-colors"
+            href="/running"
+            className="flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-gray-300 hover:text-emerald-400 transition-colors"
           >
-            <Sparkles className="w-5 h-5 text-purple-400" />
-            <span className="text-[10px] font-semibold">Recommendations</span>
+            <Footprints className="w-5 h-5 text-emerald-400" />
+            <span className="text-[10px] font-semibold">Running</span>
           </Link>
           <Link
             href="/settings"
