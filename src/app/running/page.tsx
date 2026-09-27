@@ -18,9 +18,11 @@ import {
   Zap,
   Activity,
   ChevronRight,
+  ChevronLeft,
   ShieldAlert,
   BarChart3,
   X,
+  ExternalLink,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -41,14 +43,20 @@ import {
   RunLogItem,
 } from "@/lib/api";
 
+const ITEMS_PER_PAGE = 10;
+
 export default function RunningAnalyticsPage() {
   const [data, setData] = useState<RunningAnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters
+  // Modal Pop-up for Distance Bracket
+  const [modalBracket, setModalBracket] = useState<DistanceBracketItem | null>(null);
+
+  // Table Filters & Pagination
   const [selectedBracket, setSelectedBracket] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [currentPage, setCurrentPage] = useState<number>(1);
   const [activeTab, setActiveTab] = useState<"weekly" | "monthly">("weekly");
 
   // Workload Filters
@@ -71,6 +79,20 @@ export default function RunningAnalyticsPage() {
     }
     load();
   }, []);
+
+  // Close modal on Escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setModalBracket(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  // Reset pagination when search or category filter changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedBracket]);
 
   // Compute available years from monthly workload
   const availableYears = useMemo(() => {
@@ -139,15 +161,11 @@ export default function RunningAnalyticsPage() {
 
   const { summary, distance_brackets, weekly_workload, monthly_workload, history } = data;
 
-  // Selected Bracket Data for Comparative Runs
-  const selectedBracketData = distance_brackets.find((b) => b.bracket === selectedBracket);
-
   // Filtered Weeks
   const filteredWeeks = (() => {
     if (selectedMonths.length > 0) {
       return weekly_workload.filter((w) => w.month_key && selectedMonths.includes(w.month_key));
     }
-    // Default to last 16 weeks if no specific month selected
     return weekly_workload.slice(-16);
   })();
 
@@ -170,6 +188,13 @@ export default function RunningAnalyticsPage() {
     return matchesBracket && matchesSearch;
   });
 
+  // Pagination for Running Session Table (10 per page max)
+  const totalPages = Math.ceil(filteredHistory.length / ITEMS_PER_PAGE) || 1;
+  const paginatedHistory = filteredHistory.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
   return (
     <div className="space-y-8 animate-fadeIn max-w-7xl mx-auto pb-12">
       {/* 1. HEADER & OVERVIEW */}
@@ -190,8 +215,7 @@ export default function RunningAnalyticsPage() {
           </h1>
 
           <p className="text-xs text-gray-400 mt-2 max-w-2xl leading-relaxed">
-            Comprehensive physiological analysis for your coach: distance category brackets, Personal Records (PRs),
-            weekly & monthly workload progression, and injury risk overload alerts based on the 10% rule.
+            Comprehensive physiological analysis for your coach: tap any distance bracket (3K, 4K, 5K...) to open the ranked pop-up comparison, and monitor weekly & monthly workload overload alerts based on the 10% rule.
           </p>
         </div>
 
@@ -347,210 +371,215 @@ export default function RunningAnalyticsPage() {
         </div>
       </div>
 
-      {/* 3. DISTANCE BRACKETS & COMPARATIVE VIEW */}
+      {/* 3. DISTANCE BRACKETS CARDS (CLICK TO OPEN POP-UP) */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
               <Trophy className="w-5 h-5 text-yellow-400" />
-              <span>Distance Categories & Personal Records (PRs)</span>
+              <span>Distance Categories & PRs</span>
             </h2>
             <p className="text-xs text-gray-400 mt-0.5">
-              Select any category to inspect the PR and compare all recorded runs in order.
+              Click any category card to open a pop-up with all runs ranked from fastest to slowest.
             </p>
           </div>
-
-          {/* Quick Filter Reset */}
-          {selectedBracket !== "ALL" && (
-            <button
-              onClick={() => setSelectedBracket("ALL")}
-              className="text-xs font-bold text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 px-3 py-1.5 rounded-xl border border-cyan-500/30 transition-all self-start sm:self-auto flex items-center gap-1.5"
-            >
-              <span>Reset filter (Showing {selectedBracket})</span>
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
         </div>
 
         {/* Distance Bracket Cards Grid (10 brackets) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-          {distance_brackets.map((b) => {
-            const isSelected = selectedBracket === b.bracket;
-            return (
-              <div
-                key={b.bracket}
-                onClick={() => setSelectedBracket(isSelected ? "ALL" : b.bracket)}
-                className={`p-3.5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between hover:scale-[1.02] active:scale-95 ${
-                  isSelected
-                    ? "bg-[#182030] border-cyan-500 shadow-lg shadow-cyan-500/20 ring-2 ring-cyan-500"
-                    : "bg-[#12151D] border-white/10 hover:border-white/20 shadow-md"
-                }`}
-              >
-                <div>
-                  {/* Card Header: Bracket Name & Session Count */}
-                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/5">
-                    <span className="text-sm font-black text-white flex items-center gap-1">
-                      <span className="text-cyan-400">⚡</span>
-                      <span>{b.bracket}</span>
-                    </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-gray-300 border border-white/10">
-                      {b.runs_count} {b.runs_count === 1 ? "run" : "runs"}
-                    </span>
-                  </div>
-
-                  {/* PR Best Time & Pace */}
-                  <div className="mb-2">
-                    <span className="text-[9px] text-gray-400 uppercase font-semibold tracking-wider block">
-                      Best Time (PR)
-                    </span>
-                    <div className="flex items-baseline gap-1.5 mt-0.5">
-                      <span className="text-lg sm:text-xl font-black text-yellow-400">
-                        {b.best_time_formatted}
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-mono font-semibold text-cyan-300 block">
-                      @ {b.best_pace_formatted}
-                    </span>
-                    <span className="text-[9px] text-gray-500 block truncate mt-0.5">
-                      {b.best_time_date}
-                    </span>
-                  </div>
-
-                  {/* Secondary Metrics: Avg HR & Volume */}
-                  <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-white/5 text-center">
-                    <div>
-                      <span className="text-[8px] text-gray-400 uppercase block">Avg HR</span>
-                      <span className="text-xs font-bold text-rose-300 flex items-center justify-center gap-0.5 mt-0.5">
-                        <Heart className="w-2.5 h-2.5 text-rose-400 inline" />
-                        {b.average_hr || "-"}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[8px] text-gray-400 uppercase block">Total</span>
-                      <span className="text-xs font-bold text-emerald-300 mt-0.5 block">
-                        {b.total_km}k
-                      </span>
-                    </div>
-                  </div>
+          {distance_brackets.map((b) => (
+            <div
+              key={b.bracket}
+              onClick={() => setModalBracket(b)}
+              className="p-3.5 rounded-2xl border border-white/10 hover:border-cyan-500/50 bg-[#12151D] hover:bg-[#151A26] transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between hover:scale-[1.02] active:scale-95 shadow-md group"
+            >
+              <div>
+                {/* Card Header: Bracket Name & Session Count */}
+                <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/5">
+                  <span className="text-sm font-black text-white flex items-center gap-1">
+                    <span className="text-cyan-400">⚡</span>
+                    <span>{b.bracket}</span>
+                  </span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-gray-300 border border-white/10 group-hover:border-cyan-500/30 group-hover:text-cyan-300 transition-colors">
+                    {b.runs_count} {b.runs_count === 1 ? "run" : "runs"}
+                  </span>
                 </div>
 
-                {/* Compare Button */}
-                <div className="mt-3 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-cyan-400 font-bold">
-                  <span>{isSelected ? "Comparing" : "Compare"}</span>
-                  <ChevronRight className="w-3 h-3" />
+                {/* PR Best Time & Pace */}
+                <div className="mb-2">
+                  <span className="text-[9px] text-gray-400 uppercase font-semibold tracking-wider block">
+                    Best Time (PR)
+                  </span>
+                  <div className="flex items-baseline gap-1.5 mt-0.5">
+                    <span className="text-lg sm:text-xl font-black text-yellow-400">
+                      {b.best_time_formatted}
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-mono font-semibold text-cyan-300 block">
+                    @ {b.best_pace_formatted}
+                  </span>
+                  <span className="text-[9px] text-gray-500 block truncate mt-0.5">
+                    {b.best_time_date}
+                  </span>
+                </div>
+
+                {/* Secondary Metrics: Avg HR & Volume */}
+                <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-white/5 text-center">
+                  <div>
+                    <span className="text-[8px] text-gray-400 uppercase block">Avg HR</span>
+                    <span className="text-xs font-bold text-rose-300 flex items-center justify-center gap-0.5 mt-0.5">
+                      <Heart className="w-2.5 h-2.5 text-rose-400 inline" />
+                      {b.average_hr || "-"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[8px] text-gray-400 uppercase block">Total</span>
+                    <span className="text-xs font-bold text-emerald-300 mt-0.5 block">
+                      {b.total_km}k
+                    </span>
+                  </div>
                 </div>
               </div>
-            );
-          })}
-        </div>
 
-        {/* COMPARATIVE RUNS TABLE FOR SELECTED BRACKET */}
-        {selectedBracketData && (
-          <div className="bg-[#12151D] p-5 sm:p-6 rounded-3xl border border-cyan-500/30 shadow-xl space-y-4 animate-fadeIn">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/5">
+              {/* View Pop-up Indicator */}
+              <div className="mt-3 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-cyan-400 font-bold group-hover:text-cyan-300">
+                <span>View {b.runs_count} runs</span>
+                <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* POP-UP MODAL FOR DISTANCE BRACKET RUNS */}
+      {modalBracket && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fadeIn">
+          {/* Modal Container */}
+          <div
+            className="bg-[#12151D] border border-cyan-500/40 rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-scaleUp"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="p-4 sm:p-6 border-b border-white/10 flex items-start justify-between gap-4 bg-[#0A0C10]">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-cyan-500/10 text-cyan-400">
+                <div className="w-10 h-10 rounded-2xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center shrink-0">
                   <Trophy className="w-5 h-5 text-yellow-400" />
                 </div>
                 <div>
-                  <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                    <span>{selectedBracketData.bracket} Bracket: All {selectedBracketData.runs_count} Runs Ranked</span>
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                      Fastest to Slowest Pace
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-lg sm:text-xl font-black text-white">
+                      {modalBracket.bracket} Category
+                    </h3>
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                      {modalBracket.runs_count} {modalBracket.runs_count === 1 ? "Run" : "Runs"}
                     </span>
-                  </h3>
+                  </div>
                   <p className="text-xs text-gray-400 mt-0.5">
-                    Click any run or "View Activity" to open detailed split laps and elevation metrics.
+                    PR: <strong className="text-yellow-400">{modalBracket.best_time_formatted}</strong> (@ {modalBracket.best_pace_formatted}) • Ranked from fastest to slowest
                   </p>
                 </div>
               </div>
+
+              {/* Close Button */}
               <button
-                onClick={() => setSelectedBracket("ALL")}
-                className="text-xs font-semibold text-gray-400 hover:text-white bg-white/5 px-3 py-1.5 rounded-xl border border-white/10 transition-colors self-start sm:self-auto flex items-center gap-1"
+                onClick={() => setModalBracket(null)}
+                className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10 transition-colors"
+                title="Close (Esc)"
               >
-                <span>Close Comparison</span>
-                <X className="w-3 h-3" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#0E1118] text-gray-400 uppercase text-[10px] font-bold border-b border-white/5">
-                  <tr>
-                    <th className="py-3 px-3 rounded-l-xl">Rank</th>
-                    <th className="py-3 px-3">Date & Workout</th>
-                    <th className="py-3 px-3">Distance</th>
-                    <th className="py-3 px-3">Time</th>
-                    <th className="py-3 px-3">Pace</th>
-                    <th className="py-3 px-3">Avg / Max HR</th>
-                    <th className="py-3 px-3">Cadence</th>
-                    <th className="py-3 px-3">Calories</th>
-                    <th className="py-3 px-3 text-right rounded-r-xl">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {(selectedBracketData.runs || []).map((r) => (
-                    <tr
-                      key={r.id}
-                      className={`transition-colors hover:bg-white/5 ${r.is_pr ? "bg-yellow-500/5 font-semibold" : ""}`}
-                    >
-                      <td className="py-3 px-3">
-                        {r.is_pr ? (
-                          <span className="px-2.5 py-0.5 rounded-full bg-yellow-500/20 text-yellow-300 border border-yellow-500/40 text-[10px] font-black inline-flex items-center gap-1 shadow-sm">
-                            🏆 PR #{r.rank}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400 font-mono font-bold text-xs px-2 py-0.5 bg-white/5 rounded-md border border-white/5">
-                            #{r.rank}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-3">
-                        <div className="font-bold text-white truncate max-w-[200px]">{r.name}</div>
-                        <div className="text-[10px] text-gray-400">{r.date_formatted} • {r.time}</div>
-                      </td>
-                      <td className="py-3 px-3 font-mono font-bold text-emerald-400">
-                        {r.distance_km} km
-                      </td>
-                      <td className="py-3 px-3 font-mono font-bold text-white">
-                        {r.duration_formatted}
-                      </td>
-                      <td className="py-3 px-3 font-mono font-bold text-cyan-300">
-                        {r.pace_formatted}
-                      </td>
-                      <td className="py-3 px-3">
-                        <span className="text-rose-300 font-mono font-semibold">
-                          {r.average_hr ? `${r.average_hr} bpm` : "-"}
-                        </span>
-                        {r.max_hr && (
-                          <span className="text-[10px] text-gray-500 ml-1">
-                            (max {r.max_hr})
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-3 font-mono text-cyan-400">
-                        {r.cadence ? `${r.cadence} spm` : "-"}
-                      </td>
-                      <td className="py-3 px-3 font-mono text-orange-300">
-                        {r.calories ? `${r.calories} kcal` : "-"}
-                      </td>
-                      <td className="py-3 px-3 text-right">
-                        <Link
-                          href={`/activities/${r.id}`}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 px-3 py-1.5 rounded-lg border border-cyan-500/20 hover:border-cyan-500/40 transition-colors"
-                        >
-                          <span>Splits</span>
-                          <ArrowRight className="w-3 h-3" />
-                        </Link>
-                      </td>
+            {/* Modal Body: Scrollable Runs List */}
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-3">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#0E1118] text-gray-400 uppercase text-[10px] font-bold border-b border-white/5">
+                    <tr>
+                      <th className="py-2.5 px-3 rounded-l-xl">Rank</th>
+                      <th className="py-2.5 px-3">Date</th>
+                      <th className="py-2.5 px-3">Distance</th>
+                      <th className="py-2.5 px-3">Time</th>
+                      <th className="py-2.5 px-3">Pace</th>
+                      <th className="py-2.5 px-3">Heart Rate</th>
+                      <th className="py-2.5 px-3">Calories</th>
+                      <th className="py-2.5 px-3 text-right rounded-r-xl">Splits</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {(modalBracket.runs || []).map((r) => (
+                      <tr
+                        key={r.id}
+                        className={`transition-colors hover:bg-white/5 ${
+                          r.is_pr ? "bg-yellow-500/5 font-semibold" : ""
+                        }`}
+                      >
+                        <td className="py-3 px-3">
+                          {r.is_pr ? (
+                            <span className="px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-300 border border-yellow-500/40 text-[10px] font-black inline-flex items-center gap-1 shadow-sm">
+                              🏆 PR #{r.rank}
+                            </span>
+                          ) : (
+                            <span className="text-gray-400 font-mono font-bold text-xs px-2 py-0.5 bg-white/5 rounded-md border border-white/5">
+                              #{r.rank}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="font-semibold text-white whitespace-nowrap">{r.date_formatted}</div>
+                          <div className="text-[10px] text-gray-400">{r.time}</div>
+                        </td>
+                        <td className="py-3 px-3 font-mono font-bold text-emerald-400 whitespace-nowrap">
+                          {r.distance_km} km
+                        </td>
+                        <td className="py-3 px-3 font-mono font-bold text-white whitespace-nowrap">
+                          {r.duration_formatted}
+                        </td>
+                        <td className="py-3 px-3 font-mono font-bold text-cyan-300 whitespace-nowrap">
+                          {r.pace_formatted}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span className="text-rose-300 font-mono font-semibold">
+                            {r.average_hr ? `${r.average_hr} bpm` : "-"}
+                          </span>
+                          {r.max_hr && (
+                            <span className="text-[10px] text-gray-500 ml-1">
+                              (max {r.max_hr})
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 font-mono text-orange-300 whitespace-nowrap">
+                          {r.calories ? `${r.calories} kcal` : "-"}
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          <Link
+                            href={`/activities/${r.id}`}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 px-2.5 py-1.5 rounded-lg border border-cyan-500/20 hover:border-cyan-500/40 transition-colors"
+                          >
+                            <span>Open</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 border-t border-white/5 bg-[#0A0C10] flex items-center justify-between text-xs text-gray-400">
+              <span>Showing all {modalBracket.runs_count} runs in {modalBracket.bracket}</span>
+              <button
+                onClick={() => setModalBracket(null)}
+                className="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold transition-all text-xs"
+              >
+                Close
+              </button>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* 4. TRAINING LOAD & WORKLOAD PROGRESSION (WEEKLY & MONTHLY) */}
       <div className="bg-[#12151D] p-5 sm:p-7 rounded-3xl border border-white/10 shadow-xl space-y-6">
@@ -819,7 +848,7 @@ export default function RunningAnalyticsPage() {
         )}
       </div>
 
-      {/* 5. RUNNING SESSION HISTORY TABLE */}
+      {/* 5. RUNNING SESSION HISTORY TABLE (COMPACT, NO CADENCE/TITLE, PAGINATED MAX 10) */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -828,67 +857,93 @@ export default function RunningAnalyticsPage() {
               <span>Running Session Log ({filteredHistory.length} sessions)</span>
             </h2>
             <p className="text-xs text-gray-400 mt-0.5">
-              Chronological workout log with pace, heart rate, cadence, and split details.
+              Compact mobile-friendly log with 10 sessions per page. Tap "Splits" to view Garmin laps.
             </p>
           </div>
 
-          {/* Search Input */}
-          <div className="flex items-center gap-2 bg-[#12151D] px-3 py-2 rounded-xl border border-white/10 w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-            <input
-              type="text"
-              placeholder="Search workout name or date..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-transparent text-xs text-white placeholder-gray-500 focus:outline-none w-full"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Quick Bracket Filter Pills */}
+            <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
+              <button
+                onClick={() => setSelectedBracket("ALL")}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition-all ${
+                  selectedBracket === "ALL"
+                    ? "bg-cyan-500 text-black shadow"
+                    : "bg-[#12151D] text-gray-400 hover:text-white border border-white/5"
+                }`}
+              >
+                All Distances
+              </button>
+              {distance_brackets.map((b) => (
+                <button
+                  key={b.bracket}
+                  onClick={() => setSelectedBracket(b.bracket)}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition-all ${
+                    selectedBracket === b.bracket
+                      ? "bg-cyan-500 text-black shadow font-black"
+                      : "bg-[#12151D] text-gray-400 hover:text-white border border-white/5"
+                  }`}
+                >
+                  {b.bracket}
+                </button>
+              ))}
+            </div>
+
+            {/* Search Input */}
+            <div className="flex items-center gap-2 bg-[#12151D] px-3 py-1.5 rounded-xl border border-white/10 w-full sm:w-48">
+              <Search className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+              <input
+                type="text"
+                placeholder="Search date or name..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="bg-transparent text-xs text-white placeholder-gray-500 focus:outline-none w-full"
+              />
+            </div>
           </div>
         </div>
 
-        {/* History Table */}
+        {/* Compact Table */}
         <div className="bg-[#12151D] rounded-3xl border border-white/10 shadow-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-gray-300">
               <thead className="bg-[#0E1118] text-gray-400 uppercase text-[10px] font-bold border-b border-white/5">
                 <tr>
-                  <th className="py-3.5 px-4">Date & Time</th>
-                  <th className="py-3.5 px-4">Workout</th>
-                  <th className="py-3.5 px-4">Distance</th>
-                  <th className="py-3.5 px-4">Duration</th>
-                  <th className="py-3.5 px-4">Avg Pace</th>
-                  <th className="py-3.5 px-4">Heart Rate</th>
-                  <th className="py-3.5 px-4">Cadence</th>
-                  <th className="py-3.5 px-4">Calories</th>
-                  <th className="py-3.5 px-4 text-right">Action</th>
+                  <th className="py-3 px-3 sm:px-4">Date</th>
+                  <th className="py-3 px-3 sm:px-4">Distance</th>
+                  <th className="py-3 px-3 sm:px-4">Duration</th>
+                  <th className="py-3 px-3 sm:px-4">Pace</th>
+                  <th className="py-3 px-3 sm:px-4">Heart Rate</th>
+                  <th className="py-3 px-3 sm:px-4 hidden sm:table-cell">Calories</th>
+                  <th className="py-3 px-3 sm:px-4 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {filteredHistory.map((run) => (
+                {paginatedHistory.map((run) => (
                   <tr key={run.id} className="hover:bg-white/5 transition-colors">
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <div className="font-semibold text-white">{run.date_formatted}</div>
-                      <div className="text-[10px] text-gray-500">{run.time}</div>
+                    <td className="py-3 px-3 sm:px-4 whitespace-nowrap">
+                      <div className="font-semibold text-white text-xs sm:text-sm">{run.date_formatted}</div>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-[10px] text-gray-400">{run.time}</span>
+                        <span className="text-[9px] font-semibold text-cyan-400 bg-cyan-500/10 px-1.5 py-0.2 rounded border border-cyan-500/20">
+                          {run.distance_bracket}
+                        </span>
+                      </div>
                     </td>
-                    <td className="py-3 px-4">
-                      <div className="font-bold text-white max-w-[220px] truncate">{run.name}</div>
-                      <span className="text-[10px] font-semibold text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded-full border border-cyan-500/20">
-                        {run.distance_bracket}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 font-mono font-bold text-emerald-400">
+                    <td className="py-3 px-3 sm:px-4 font-mono font-bold text-emerald-400 whitespace-nowrap">
                       {run.distance_km} km
                     </td>
-                    <td className="py-3 px-4 font-mono font-bold text-white">
+                    <td className="py-3 px-3 sm:px-4 font-mono font-bold text-white whitespace-nowrap">
                       {run.duration_formatted}
                     </td>
-                    <td className="py-3 px-4 font-mono font-bold text-cyan-300">
+                    <td className="py-3 px-3 sm:px-4 font-mono font-bold text-cyan-300 whitespace-nowrap">
                       {run.pace_formatted}
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-3 sm:px-4 whitespace-nowrap">
                       {run.average_hr ? (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1">
                           <span
-                            className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-bold ${
+                            className={`px-1.5 py-0.5 rounded font-mono text-[10px] sm:text-[11px] font-bold ${
                               run.average_hr >= 170
                                 ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
                                 : run.average_hr >= 150
@@ -898,24 +953,18 @@ export default function RunningAnalyticsPage() {
                           >
                             {run.average_hr} bpm
                           </span>
-                          {run.max_hr && (
-                            <span className="text-[10px] text-gray-500">max {run.max_hr}</span>
-                          )}
                         </div>
                       ) : (
                         <span className="text-gray-500">-</span>
                       )}
                     </td>
-                    <td className="py-3 px-4 font-mono text-cyan-400">
-                      {run.cadence ? `${run.cadence} spm` : "-"}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-orange-300">
+                    <td className="py-3 px-3 sm:px-4 font-mono text-orange-300 whitespace-nowrap hidden sm:table-cell">
                       {run.calories ? `${run.calories} kcal` : "-"}
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-3 px-3 sm:px-4 text-right whitespace-nowrap">
                       <Link
                         href={`/activities/${run.id}`}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 px-2.5 py-1.5 rounded-lg border border-cyan-500/20 hover:border-cyan-500/40 transition-colors"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 px-2 py-1 rounded-lg border border-cyan-500/20 hover:border-cyan-500/40 transition-colors"
                       >
                         <span>Splits</span>
                         <ChevronRight className="w-3 h-3" />
@@ -926,6 +975,78 @@ export default function RunningAnalyticsPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="p-3 sm:p-4 border-t border-white/5 bg-[#0A0C10] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-gray-400">
+              <div>
+                Showing{" "}
+                <strong className="text-white">
+                  {(currentPage - 1) * ITEMS_PER_PAGE + 1} -{" "}
+                  {Math.min(currentPage * ITEMS_PER_PAGE, filteredHistory.length)}
+                </strong>{" "}
+                of <strong className="text-white">{filteredHistory.length}</strong> runs
+              </div>
+
+              <div className="flex items-center gap-1 self-center sm:self-auto">
+                <button
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 disabled:opacity-40 disabled:hover:bg-white/5 border border-white/5 transition-all"
+                  title="Previous Page"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+
+                {/* Page Number Chips */}
+                <div className="flex items-center gap-1 px-1">
+                  {[...Array(totalPages)].map((_, i) => {
+                    const pageNum = i + 1;
+                    // Show first, last, and pages around current
+                    if (
+                      pageNum === 1 ||
+                      pageNum === totalPages ||
+                      (pageNum >= currentPage - 1 && pageNum <= currentPage + 1)
+                    ) {
+                      return (
+                        <button
+                          key={pageNum}
+                          onClick={() => setCurrentPage(pageNum)}
+                          className={`w-7 h-7 rounded-lg text-xs font-bold transition-all ${
+                            currentPage === pageNum
+                              ? "bg-cyan-500 text-black shadow font-black"
+                              : "bg-white/5 text-gray-400 hover:text-white border border-white/5"
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      );
+                    }
+                    if (
+                      (pageNum === currentPage - 2 && pageNum > 1) ||
+                      (pageNum === currentPage + 2 && pageNum < totalPages)
+                    ) {
+                      return (
+                        <span key={pageNum} className="text-gray-600 px-1 text-xs">
+                          ...
+                        </span>
+                      );
+                    }
+                    return null;
+                  })}
+                </div>
+
+                <button
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 disabled:opacity-40 disabled:hover:bg-white/5 border border-white/5 transition-all"
+                  title="Next Page"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
