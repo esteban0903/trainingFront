@@ -233,13 +233,26 @@ export interface RecommendationItem {
   reasons: string[];
 }
 
+export interface ExerciseSetDetail {
+  set_num: number;
+  reps: number;
+  weight_lb: number;
+  is_drop: boolean;
+}
+
 export interface ExerciseHistoryWeek {
   week_start: string;
   week_end: string;
   week_label: string;
   status: "TRAINED" | "NOT_TRAINED";
+  weight_lb?: number | null;
+  weight_kg?: number | null;
   best_weight_kg: number | null;
   best_weight_lb?: number | null;
+  reps_breakdown?: string | null;
+  weight_dropped?: boolean;
+  weight_drop_note?: string | null;
+  sets_detail?: ExerciseSetDetail[];
   reps: number | null;
   sets: number | null;
   volume_kg: number | null;
@@ -352,6 +365,28 @@ export async function triggerGarminSync(startDate?: string): Promise<any> {
   return res.json();
 }
 
+export interface RunLogItem {
+  id: number;
+  garmin_activity_id: number;
+  name: string;
+  date: string;
+  date_formatted: string;
+  time: string;
+  distance_km: number;
+  distance_bracket?: string;
+  duration_seconds: number;
+  duration_formatted: string;
+  pace_sec_km: number;
+  pace_formatted: string;
+  average_hr: number | null;
+  max_hr: number | null;
+  cadence: number | null;
+  elevation_gain_m: number | null;
+  calories: number | null;
+  rank?: number;
+  is_pr?: boolean;
+}
+
 export interface DistanceBracketItem {
   bracket: string;
   runs_count: number;
@@ -367,6 +402,7 @@ export interface DistanceBracketItem {
   average_hr: number | null;
   average_cadence: number | null;
   average_calories: number | null;
+  runs?: RunLogItem[];
 }
 
 export interface WeeklyWorkloadItem {
@@ -378,36 +414,23 @@ export interface WeeklyWorkloadItem {
   total_minutes: number;
   volume_change_pct: number | null;
   overload_flag: "SAFE" | "MODERATE" | "SPIKE" | "REDUCED";
+  year?: number;
+  month_key?: string;
+  month_name?: string;
+  month_short?: string;
 }
 
 export interface MonthlyWorkloadItem {
   month_key: string;
   month_label: string;
+  month_short?: string;
+  year?: number;
+  month_num?: number;
   distance_km: number;
   runs_count: number;
   total_hours: number;
   avg_pace_formatted: string;
   average_hr: number | null;
-}
-
-export interface RunLogItem {
-  id: number;
-  garmin_activity_id: number;
-  name: string;
-  date: string;
-  date_formatted: string;
-  time: string;
-  distance_km: number;
-  distance_bracket: string;
-  duration_seconds: number;
-  duration_formatted: string;
-  pace_sec_km: number;
-  pace_formatted: string;
-  average_hr: number | null;
-  max_hr: number | null;
-  cadence: number | null;
-  elevation_gain_m: number | null;
-  calories: number | null;
 }
 
 export interface RunningAnalyticsResponse {

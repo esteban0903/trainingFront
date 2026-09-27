@@ -7,7 +7,9 @@ import {
   Dumbbell,
   Trophy,
   TrendingUp,
+  TrendingDown,
   Sparkles,
+  AlertCircle,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -241,8 +243,8 @@ export default function ExerciseDetailPage({
             <thead>
               <tr className="border-b border-white/10 text-xs font-semibold text-gray-400 uppercase tracking-wider">
                 <th className="pb-3 px-3">Week</th>
-                <th className="pb-3 px-3">Best Weight</th>
-                <th className="pb-3 px-3">Reps</th>
+                <th className="pb-3 px-3">Weight</th>
+                <th className="pb-3 px-3">Series Reps</th>
                 <th className="pb-3 px-3">Sets</th>
                 <th className="pb-3 px-3">Volume</th>
                 <th className="pb-3 px-3">Estimated 1RM</th>
@@ -252,17 +254,57 @@ export default function ExerciseDetailPage({
             <tbody className="divide-y divide-white/5">
               {history.weeks.map((w, idx) => {
                 const isTrained = w.status === "TRAINED";
+                const displayWeight = w.weight_lb ?? w.best_weight_lb ?? w.best_weight_kg;
                 return (
                   <tr
                     key={idx}
                     className={`transition-colors ${isTrained ? "hover:bg-white/5" : "bg-white/[0.01] text-gray-500"}`}
                   >
-                    <td className="py-3 px-3 font-medium text-gray-200">{w.week_label}</td>
-                    <td className="py-3 px-3 font-bold text-white">
-                      {isTrained ? `${w.best_weight_lb ?? w.best_weight_kg} lb` : "—"}
+                    <td className="py-3 px-3 font-medium text-gray-200 whitespace-nowrap">{w.week_label}</td>
+                    <td className="py-3 px-3">
+                      {isTrained ? (
+                        <div>
+                          <span className="font-bold text-white text-sm">
+                            {displayWeight} lb
+                          </span>
+                          {w.weight_dropped && (
+                            <div className="flex items-center gap-1 text-[11px] font-semibold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20 mt-1 max-w-fit">
+                              <TrendingDown className="w-3 h-3 text-amber-400 shrink-0" />
+                              <span>{w.weight_drop_note || "Dropped weight in later set"}</span>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        "—"
+                      )}
                     </td>
-                    <td className="py-3 px-3 text-gray-300 font-semibold">
-                      {isTrained ? `${w.reps} reps` : "—"}
+                    <td className="py-3 px-3">
+                      {isTrained ? (
+                        <div>
+                          <span className="font-mono font-bold text-white text-xs bg-white/5 px-2.5 py-1 rounded-lg border border-white/10 inline-block tracking-wide">
+                            {w.reps_breakdown || `${w.reps} reps`}
+                          </span>
+                          {w.sets_detail && w.sets_detail.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                              {w.sets_detail.map((s) => (
+                                <span
+                                  key={s.set_num}
+                                  className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
+                                    s.is_drop
+                                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                                      : "bg-white/5 text-gray-400 border border-white/5"
+                                  }`}
+                                  title={`Set ${s.set_num}: ${s.weight_lb} lb × ${s.reps} reps${s.is_drop ? " (Weight dropped)" : ""}`}
+                                >
+                                  S{s.set_num}: {s.reps}r {s.is_drop ? `(↓${s.weight_lb}lb)` : ""}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="py-3 px-3 text-gray-400">
                       {isTrained ? `${w.sets}` : "—"}
@@ -270,7 +312,7 @@ export default function ExerciseDetailPage({
                     <td className="py-3 px-3 text-gray-300 font-mono">
                       {isTrained && (w.volume_lb ?? w.volume_kg) ? `${(w.volume_lb ?? w.volume_kg)!.toLocaleString()} lb` : "—"}
                     </td>
-                    <td className="py-3 px-3 font-semibold text-orange-400">
+                    <td className="py-3 px-3 font-semibold text-orange-400 font-mono">
                       {isTrained ? `${w.estimated_1rm} lb` : "—"}
                     </td>
                     <td className="py-3 px-3">
