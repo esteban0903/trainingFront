@@ -17,10 +17,12 @@ import {
   RotateCcw,
   CalendarDays,
   Filter,
+  RefreshCw,
 } from "lucide-react";
 import {
   fetchWeekCalendar,
   fetchMonthCalendar,
+  triggerGarminSync,
   WeekCalendarResponse,
   MonthCalendarResponse,
 } from "@/lib/api";
@@ -56,7 +58,20 @@ function DashboardContent() {
   const [weekData, setWeekData] = useState<WeekCalendarResponse | null>(null);
   const [monthData, setMonthData] = useState<MonthCalendarResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleQuickSync = async () => {
+    try {
+      setSyncing(true);
+      await triggerGarminSync();
+      await loadData(selectedDate, viewMode, activityFilter);
+    } catch (err: any) {
+      console.error("Sync error:", err);
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const loadData = async (dateStr?: string, view?: "week" | "month", filter?: "all" | "running" | "gym") => {
     try {
@@ -277,6 +292,17 @@ function DashboardContent() {
               title="Pick specific date"
             />
           </div>
+
+          {/* Quick Sync Button */}
+          <button
+            onClick={handleQuickSync}
+            disabled={syncing}
+            className="flex items-center gap-1.5 bg-[#0A0C10] hover:bg-cyan-500/10 px-2.5 py-1.5 rounded-xl border border-white/10 hover:border-cyan-500/40 text-xs font-bold text-gray-300 hover:text-cyan-300 transition-all active:scale-95 disabled:opacity-50"
+            title="Sync latest activities from Garmin Connect"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin text-cyan-400" : "text-gray-400"}`} />
+            <span className="hidden sm:inline">{syncing ? "Syncing..." : "Sync"}</span>
+          </button>
         </div>
       </div>
 
