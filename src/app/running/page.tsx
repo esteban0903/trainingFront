@@ -23,7 +23,6 @@ import {
   ShieldAlert,
   BarChart3,
   X,
-  ExternalLink,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -140,14 +139,24 @@ function RunningAnalyticsContent() {
     }
   };
 
-  // Close modal on Escape key
+  // Close modal on Escape key (only while it is open)
   useEffect(() => {
+    if (!modalBracket) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeBracketModal();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [modalBracket]);
+
+  // Lock page scroll behind the modal (prevents the background "moving" on phones)
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.body.style.overflow = modalBracket ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [modalBracket]);
 
   // Reset pagination when search or category filter changes
   useEffect(() => {
@@ -266,7 +275,7 @@ function RunningAnalyticsContent() {
               Running Analytics
             </span>
             <span className="text-xs text-gray-400 font-medium">
-              Coach & Performance Hub • 109 Activities
+              Coach & Performance Hub • {data.summary.total_runs} runs
             </span>
           </div>
 
@@ -554,80 +563,16 @@ function RunningAnalyticsContent() {
             </div>
 
             {/* Modal Body: Scrollable Runs List */}
-            <div className="p-4 sm:p-6 overflow-y-auto space-y-3">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#0E1118] text-gray-400 uppercase text-[10px] font-bold border-b border-white/5">
-                    <tr>
-                      <th className="py-2.5 px-3 rounded-l-xl">Rank</th>
-                      <th className="py-2.5 px-3">Date</th>
-                      <th className="py-2.5 px-3">Distance</th>
-                      <th className="py-2.5 px-3">Time</th>
-                      <th className="py-2.5 px-3">Pace</th>
-                      <th className="py-2.5 px-3">Heart Rate</th>
-                      <th className="py-2.5 px-3">Calories</th>
-                      <th className="py-2.5 px-3 text-right rounded-r-xl">Splits</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {(modalBracket.runs || []).map((r) => (
-                      <tr
-                        key={r.id}
-                        className={`transition-colors hover:bg-white/5 ${
-                          r.is_pr ? "bg-yellow-500/5 font-semibold" : ""
-                        }`}
-                      >
-                        <td className="py-3 px-3">
-                          {r.is_pr ? (
-                            <span className="px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-300 border border-yellow-500/40 text-[10px] font-black inline-flex items-center gap-1 shadow-sm">
-                              🏆 PR #{r.rank}
-                            </span>
-                          ) : (
-                            <span className="text-gray-400 font-mono font-bold text-xs px-2 py-0.5 bg-white/5 rounded-md border border-white/5">
-                              #{r.rank}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3">
-                          <div className="font-semibold text-white whitespace-nowrap">{r.date_formatted}</div>
-                          <div className="text-[10px] text-gray-400">{r.time}</div>
-                        </td>
-                        <td className="py-3 px-3 font-mono font-bold text-emerald-400 whitespace-nowrap">
-                          {r.distance_km} km
-                        </td>
-                        <td className="py-3 px-3 font-mono font-bold text-white whitespace-nowrap">
-                          {r.duration_formatted}
-                        </td>
-                        <td className="py-3 px-3 font-mono font-bold text-cyan-300 whitespace-nowrap">
-                          {r.pace_formatted}
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap">
-                          <span className="text-rose-300 font-mono font-semibold">
-                            {r.average_hr ? `${r.average_hr} bpm` : "-"}
-                          </span>
-                          {r.max_hr && (
-                            <span className="text-[10px] text-gray-500 ml-1">
-                              (max {r.max_hr})
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 font-mono text-orange-300 whitespace-nowrap">
-                          {r.calories ? `${r.calories} kcal` : "-"}
-                        </td>
-                        <td className="py-3 px-3 text-right">
-                          <Link
-                            href={`/activities/${r.id}?from=running&bracket=${encodeURIComponent(modalBracket.bracket)}`}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 px-2.5 py-1.5 rounded-lg border border-cyan-500/20 hover:border-cyan-500/40 transition-colors"
-                          >
-                            <span>Open</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <div className="p-3 sm:p-5 overflow-y-auto overscroll-contain space-y-2">
+              {(modalBracket.runs || []).map((r) => (
+                <RunCard
+                  key={r.id}
+                  run={r}
+                  href={`/activities/${r.id}?from=running&bracket=${encodeURIComponent(modalBracket.bracket)}`}
+                  rank={r.rank}
+                  isPr={r.is_pr}
+                />
+              ))}
             </div>
 
             {/* Modal Footer */}
@@ -753,16 +698,16 @@ function RunningAnalyticsContent() {
             {/* Weekly Bar Chart */}
             <div className="h-64 sm:h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={filteredWeeks} margin={{ top: 10, right: 10, left: -20, bottom: 25 }}>
+                <BarChart data={filteredWeeks} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#232936" vertical={false} />
                   <XAxis
                     dataKey="week_label"
                     stroke="#6B7280"
                     fontSize={10}
                     tickLine={false}
-                    interval={0}
-                    angle={-25}
-                    textAnchor="end"
+                    interval="preserveStartEnd"
+                    minTickGap={18}
+                    tickFormatter={(v: string) => String(v).split(" - ")[0]}
                   />
                   <YAxis stroke="#6B7280" fontSize={11} tickLine={false} unit=" km" />
                   <Tooltip
@@ -878,34 +823,23 @@ function RunningAnalyticsContent() {
               </div>
             </div>
 
-            {/* Monthly Breakdown Table */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-gray-300">
-                <thead className="bg-[#0E1118] text-gray-400 uppercase text-[10px] font-bold border-b border-white/5">
-                  <tr>
-                    <th className="py-3 px-4 rounded-l-xl">Month</th>
-                    <th className="py-3 px-4">Total Distance</th>
-                    <th className="py-3 px-4">Runs Count</th>
-                    <th className="py-3 px-4">Active Time</th>
-                    <th className="py-3 px-4">Avg Pace</th>
-                    <th className="py-3 px-4 rounded-r-xl">Avg Heart Rate</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {filteredMonths.map((m) => (
-                    <tr key={m.month_key} className="hover:bg-white/5 transition-colors">
-                      <td className="py-3 px-4 font-bold text-white">{m.month_label}</td>
-                      <td className="py-3 px-4 font-black text-emerald-400">{m.distance_km} km</td>
-                      <td className="py-3 px-4">{m.runs_count} runs</td>
-                      <td className="py-3 px-4">{m.total_hours} hrs</td>
-                      <td className="py-3 px-4 font-mono text-cyan-300">{m.avg_pace_formatted}</td>
-                      <td className="py-3 px-4 font-mono text-rose-300">
-                        {m.average_hr ? `${m.average_hr} bpm` : "-"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            {/* Monthly breakdown (newest first) */}
+            <div className="space-y-1.5">
+              {[...filteredMonths].reverse().map((m) => (
+                <div
+                  key={m.month_key}
+                  className="grid grid-cols-[1fr_auto] sm:grid-cols-[160px_1fr_auto] items-center gap-x-3 gap-y-1 rounded-2xl bg-[#0A0C10] border border-white/5 px-3 py-2.5"
+                >
+                  <span className="text-sm font-bold text-white">{m.month_label}</span>
+                  <span className="text-base font-black text-emerald-400 text-right sm:order-last">{m.distance_km} km</span>
+                  <span className="col-span-2 sm:col-span-1 text-[11px] text-gray-400 flex flex-wrap gap-x-3">
+                    <span>{m.runs_count} runs</span>
+                    <span>{m.total_hours} h</span>
+                    <span className="text-cyan-300 font-mono">{m.avg_pace_formatted}</span>
+                    {m.average_hr ? <span className="text-rose-300 font-mono">♥ {m.average_hr}</span> : null}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -920,7 +854,7 @@ function RunningAnalyticsContent() {
               <span>Running Session Log ({filteredHistory.length} sessions)</span>
             </h2>
             <p className="text-xs text-gray-400 mt-0.5">
-              Compact mobile-friendly log with 10 sessions per page. Tap "Splits" to view Garmin laps.
+              Tap a run to see its laps.
             </p>
           </div>
 
@@ -966,77 +900,19 @@ function RunningAnalyticsContent() {
           </div>
         </div>
 
-        {/* Compact Table */}
+        {/* Run cards (mobile friendly, no horizontal scrolling) */}
         <div className="bg-[#12151D] rounded-3xl border border-white/10 shadow-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-gray-300">
-              <thead className="bg-[#0E1118] text-gray-400 uppercase text-[10px] font-bold border-b border-white/5">
-                <tr>
-                  <th className="py-3 px-3 sm:px-4">Date</th>
-                  <th className="py-3 px-3 sm:px-4">Distance</th>
-                  <th className="py-3 px-3 sm:px-4">Duration</th>
-                  <th className="py-3 px-3 sm:px-4">Pace</th>
-                  <th className="py-3 px-3 sm:px-4">Heart Rate</th>
-                  <th className="py-3 px-3 sm:px-4 hidden sm:table-cell">Calories</th>
-                  <th className="py-3 px-3 sm:px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {paginatedHistory.map((run) => (
-                  <tr key={run.id} className="hover:bg-white/5 transition-colors">
-                    <td className="py-3 px-3 sm:px-4 whitespace-nowrap">
-                      <div className="font-semibold text-white text-xs sm:text-sm">{run.date_formatted}</div>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-[10px] text-gray-400">{run.time}</span>
-                        <span className="text-[9px] font-semibold text-cyan-400 bg-cyan-500/10 px-1.5 py-0.2 rounded border border-cyan-500/20">
-                          {run.distance_bracket}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 sm:px-4 font-mono font-bold text-emerald-400 whitespace-nowrap">
-                      {run.distance_km} km
-                    </td>
-                    <td className="py-3 px-3 sm:px-4 font-mono font-bold text-white whitespace-nowrap">
-                      {run.duration_formatted}
-                    </td>
-                    <td className="py-3 px-3 sm:px-4 font-mono font-bold text-cyan-300 whitespace-nowrap">
-                      {run.pace_formatted}
-                    </td>
-                    <td className="py-3 px-3 sm:px-4 whitespace-nowrap">
-                      {run.average_hr ? (
-                        <div className="flex items-center gap-1">
-                          <span
-                            className={`px-1.5 py-0.5 rounded font-mono text-[10px] sm:text-[11px] font-bold ${
-                              run.average_hr >= 170
-                                ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                                : run.average_hr >= 150
-                                ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                                : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                            }`}
-                          >
-                            {run.average_hr} bpm
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-gray-500">-</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 sm:px-4 font-mono text-orange-300 whitespace-nowrap hidden sm:table-cell">
-                      {run.calories ? `${run.calories} kcal` : "-"}
-                    </td>
-                    <td className="py-3 px-3 sm:px-4 text-right whitespace-nowrap">
-                      <Link
-                        href={`/activities/${run.id}?from=running${run.distance_bracket ? `&bracket=${encodeURIComponent(run.distance_bracket)}` : ""}`}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 px-2.5 py-1 rounded-lg border border-cyan-500/20 hover:border-cyan-500/40 transition-colors"
-                      >
-                        <span>Splits</span>
-                        <ChevronRight className="w-3 h-3" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="p-2.5 sm:p-4 space-y-2">
+            {paginatedHistory.length === 0 && (
+              <div className="py-10 text-center text-sm text-gray-500">No runs match these filters.</div>
+            )}
+            {paginatedHistory.map((run) => (
+              <RunCard
+                key={run.id}
+                run={run}
+                href={`/activities/${run.id}?from=running${run.distance_bracket ? `&bracket=${encodeURIComponent(run.distance_bracket)}` : ""}`}
+              />
+            ))}
           </div>
 
           {/* Pagination Controls */}
@@ -1111,6 +987,77 @@ function RunningAnalyticsContent() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function hrTone(hr: number | null) {
+  if (!hr) return "text-gray-500";
+  if (hr >= 170) return "text-rose-300";
+  if (hr >= 150) return "text-amber-300";
+  return "text-emerald-300";
+}
+
+function RunCard({
+  run,
+  href,
+  rank,
+  isPr,
+}: {
+  run: RunLogItem;
+  href: string;
+  rank?: number;
+  isPr?: boolean;
+}) {
+  const [y, m, d] = run.date.split("-").map(Number);
+  const weekday = new Date(y, m - 1, d).toLocaleDateString("en-US", { weekday: "short" });
+  return (
+    <Link
+      href={href}
+      className={`block rounded-2xl border px-3 py-2.5 sm:px-4 sm:py-3 transition-colors active:bg-white/10 ${
+        isPr ? "bg-yellow-500/[0.07] border-yellow-500/30" : "bg-[#0A0C10] border-white/5 hover:border-white/15"
+      }`}
+    >
+      <div className="flex items-center gap-2">
+        {rank !== undefined && (
+          <span
+            className={`shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded-md ${
+              isPr ? "bg-yellow-500/20 text-yellow-300" : "bg-white/5 text-gray-400"
+            }`}
+          >
+            {isPr ? "🏆" : ""}#{rank}
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-gray-400">
+              {weekday} {run.date_formatted}
+            </span>
+            {run.distance_bracket && (
+              <span className="text-[9px] font-bold text-cyan-300 bg-cyan-500/10 px-1.5 rounded border border-cyan-500/20">
+                {run.distance_bracket}
+              </span>
+            )}
+          </div>
+          <span className="block text-sm font-bold text-white truncate">{run.name}</span>
+        </div>
+        <ChevronRight className="w-4 h-4 text-gray-600 shrink-0" />
+      </div>
+      <div className="grid grid-cols-4 gap-1 mt-2">
+        <Metric value={`${run.distance_km}`} unit="km" tone="text-emerald-400" />
+        <Metric value={run.duration_formatted} unit="time" tone="text-white" />
+        <Metric value={run.pace_formatted.replace(" /km", "")} unit="/km" tone="text-cyan-300" />
+        <Metric value={run.average_hr ? `${run.average_hr}` : "—"} unit="bpm" tone={hrTone(run.average_hr)} />
+      </div>
+    </Link>
+  );
+}
+
+function Metric({ value, unit, tone }: { value: string; unit: string; tone: string }) {
+  return (
+    <div className="min-w-0">
+      <span className={`block text-sm sm:text-base font-black font-mono leading-tight truncate ${tone}`}>{value}</span>
+      <span className="block text-[9px] uppercase tracking-wider text-gray-500">{unit}</span>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import "./globals.css";
 import Link from "next/link";
-import { Activity, Dumbbell, Footprints, Settings, RefreshCw } from "lucide-react";
+import { Activity, Dumbbell, Footprints, Settings, Sparkles } from "lucide-react";
 
 export const metadata = {
   title: "Garmin Training Analytics | Running & Gym",
@@ -41,6 +41,13 @@ export default function RootLayout({
               >
                 <Activity className="w-4 h-4 text-cyan-400" />
                 <span>Dashboard</span>
+              </Link>
+              <Link
+                href="/today"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
+              >
+                <Sparkles className="w-4 h-4 text-orange-300" />
+                <span>Today</span>
               </Link>
               <Link
                 href="/exercises"
@@ -85,31 +92,38 @@ export default function RootLayout({
         </main>
 
         {/* Mobile Bottom Navigation Bar */}
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#0E1118]/95 backdrop-blur-xl border-t border-white/10 px-2 py-2 flex items-center justify-around shadow-2xl safe-area-bottom">
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#0E1118]/95 backdrop-blur-xl border-t border-white/10 px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-2xl">
           <Link
             href="/"
-            className="flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-gray-300 hover:text-cyan-400 transition-colors"
+            className="flex flex-col items-center gap-1 py-1 px-2 rounded-xl text-gray-300 hover:text-cyan-400 transition-colors"
           >
             <Activity className="w-5 h-5 text-cyan-400" />
-            <span className="text-[10px] font-semibold">Dashboard</span>
+            <span className="text-[10px] font-semibold">Home</span>
+          </Link>
+          <Link
+            href="/today"
+            className="flex flex-col items-center gap-1 py-1 px-2 rounded-xl text-gray-300 hover:text-orange-300 transition-colors"
+          >
+            <Sparkles className="w-5 h-5 text-orange-300" />
+            <span className="text-[10px] font-semibold">Today</span>
           </Link>
           <Link
             href="/exercises"
-            className="flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-gray-300 hover:text-orange-400 transition-colors"
+            className="flex flex-col items-center gap-1 py-1 px-2 rounded-xl text-gray-300 hover:text-orange-400 transition-colors"
           >
             <Dumbbell className="w-5 h-5 text-orange-400" />
             <span className="text-[10px] font-semibold">Exercises</span>
           </Link>
           <Link
             href="/running"
-            className="flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-gray-300 hover:text-emerald-400 transition-colors"
+            className="flex flex-col items-center gap-1 py-1 px-2 rounded-xl text-gray-300 hover:text-emerald-400 transition-colors"
           >
             <Footprints className="w-5 h-5 text-emerald-400" />
             <span className="text-[10px] font-semibold">Running</span>
           </Link>
           <Link
             href="/settings"
-            className="flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-gray-300 hover:text-blue-400 transition-colors"
+            className="flex flex-col items-center gap-1 py-1 px-2 rounded-xl text-gray-300 hover:text-blue-400 transition-colors"
           >
             <Settings className="w-5 h-5 text-gray-400" />
             <span className="text-[10px] font-semibold">Settings</span>

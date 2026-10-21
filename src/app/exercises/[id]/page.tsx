@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffect, useMemo, useState, use } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -8,57 +8,113 @@ import {
   Trophy,
   TrendingUp,
   TrendingDown,
-  Sparkles,
-  AlertCircle,
+  Target,
+  ChevronDown,
+  CalendarX,
 } from "lucide-react";
-import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from "recharts";
 import {
   fetchExerciseHistory,
   ExerciseHistoryResponse,
+  ExerciseHistoryWeek,
   BACKEND_URL,
+  fmtShortDate,
+  fmtWeight,
 } from "@/lib/api";
+import WeightProgressChart, { WeightPoint } from "@/components/WeightProgressChart";
 
-export default function ExerciseDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+type HistoryRow =
+  | { kind: "session"; week: ExerciseHistoryWeek; prevWeight: number | null }
+  | { kind: "gap"; weeks: number; from: string; to: string };
+
+const INITIAL_ROWS = 8;
+
+export default function ExerciseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [history, setHistory] = useState<ExerciseHistoryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      const data = await fetchExerciseHistory(id);
-      setHistory(data);
-    } catch (err: any) {
-      console.error(err);
-      setError("Failed to load exercise history.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    (async () => {
+      try {
+        setLoading(true);
+        const data = await fetchExerciseHistory(id);
+        if (!cancelled) setHistory(data);
+      } catch (err) {
+        console.error(err);
+        if (!cancelled) setError("Failed to load exercise history.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
+
+  const trained = useMemo(
+    () => (history?.weeks || []).filter((w) => w.status === "TRAINED"),
+    [history]
+  );
+
+  const chartPoints: WeightPoint[] = useMemo(
+    () =>
+      trained.map((w) => ({
+        date: w.session_date || w.week_start,
+        weight: (w.weight_lb ?? w.best_weight_lb ?? w.best_weight_kg ?? 0) as number,
+        reps: (w.sets_detail || []).map((s) => s.reps),
+      })),
+    [trained]
+  );
+
+  // Newest first; consecutive skipped weeks collapsed into a single "gap" row.
+  const rows: HistoryRow[] = useMemo(() => {
+    if (!history) return [];
+    const weeks = history.weeks;
+    const out: HistoryRow[] = [];
+    let lastTrainedIdx = -1;
+    for (let i = weeks.length - 1; i >= 0; i--) {
+      if (weeks[i].status === "TRAINED") {
+        lastTrainedIdx = i;
+        break;
+      }
+    }
+    let gap: ExerciseHistoryWeek[] = [];
+    const flushGap = () => {
+      if (gap.length) {
+        out.push({ kind: "gap", weeks: gap.length, from: gap[gap.length - 1].week_start, to: gap[0].week_end });
+        gap = [];
+      }
+    };
+    for (let i = lastTrainedIdx; i >= 0; i--) {
+      const w = weeks[i];
+      if (w.status === "TRAINED") {
+        flushGap();
+        let prevWeight: number | null = null;
+        for (let j = i - 1; j >= 0; j--) {
+          if (weeks[j].status === "TRAINED") {
+            prevWeight = (weeks[j].weight_lb ?? weeks[j].best_weight_lb ?? null) as number | null;
+            break;
+          }
+        }
+        out.push({ kind: "session", week: w, prevWeight });
+      } else {
+        gap.push(w);
+      }
+    }
+    flushGap();
+    return out;
+  }, [history]);
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-6 w-32 bg-white/5 rounded-lg" />
-        <div className="h-40 bg-[#12151D] rounded-2xl border border-white/5" />
-        <div className="h-96 bg-[#12151D] rounded-2xl border border-white/5" />
+      <div className="space-y-4 animate-pulse">
+        <div className="h-5 w-32 bg-white/5 rounded-lg" />
+        <div className="h-32 bg-[#12151D] rounded-3xl border border-white/5" />
+        <div className="h-72 bg-[#12151D] rounded-3xl border border-white/5" />
+        <div className="h-64 bg-[#12151D] rounded-3xl border border-white/5" />
       </div>
     );
   }
@@ -78,260 +134,225 @@ export default function ExerciseDetailPage({
     );
   }
 
-  // Filter trained weeks for the chart
-  const chartData = history.weeks
-    .filter((w) => w.status === "TRAINED")
-    .map((w) => ({
-      week: w.week_label.split("-")[0].trim(),
-      weight: w.best_weight_lb ?? w.best_weight_kg,
-      orm: w.estimated_1rm,
-      volume: w.volume_lb ?? w.volume_kg,
-    }));
+  const rec = history.recommendation;
+  const visibleRows = showAll ? rows : rows.slice(0, INITIAL_ROWS);
+  const currentWeekTrained = history.weeks[history.weeks.length - 1]?.status === "TRAINED";
 
   return (
-    <div className="space-y-6 sm:space-y-8 animate-fadeIn">
-      {/* Back button */}
-      <div>
-        <Link
-          href="/exercises"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-gray-400 hover:text-white transition-colors group"
-        >
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-          <span>Back to Exercises</span>
-        </Link>
-      </div>
+    <div className="space-y-5 sm:space-y-6 animate-fadeIn max-w-3xl mx-auto">
+      <Link
+        href="/exercises"
+        className="inline-flex items-center gap-2 text-xs font-semibold text-gray-400 hover:text-white transition-colors group"
+      >
+        <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
+        <span>Back to Exercises</span>
+      </Link>
 
-      {/* Header Banner */}
-      <div className="bg-[#12151D] p-5 sm:p-8 rounded-3xl border border-white/5 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex items-start gap-4">
-          {/* Exercise Image or Placeholder */}
+      {/* Header */}
+      <div className="bg-[#12151D] p-4 sm:p-6 rounded-3xl border border-white/5 shadow-xl">
+        <div className="flex items-center gap-3 sm:gap-4">
           {history.image_url ? (
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/[0.04] border border-white/10 shrink-0 p-1.5 flex items-center justify-center shadow-md">
+            <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl bg-white/[0.04] border border-white/10 shrink-0 p-1.5 flex items-center justify-center">
               <img
                 src={history.image_url}
                 alt={history.exercise_name}
-                className="max-h-full max-w-full object-contain filter drop-shadow-md"
+                className="max-h-full max-w-full object-contain"
                 onError={(e) => {
                   const target = e.currentTarget;
-                  if (!target.src.includes(BACKEND_URL) && BACKEND_URL) {
+                  if (BACKEND_URL && !target.src.includes(BACKEND_URL)) {
                     target.src = `${BACKEND_URL}${history.image_url}`;
                   }
                 }}
               />
             </div>
           ) : (
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-orange-950/40 border border-orange-800/30 flex items-center justify-center text-orange-400 shrink-0 shadow-md">
-              <Dumbbell className="w-8 h-8 sm:w-10 sm:h-10" />
+            <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl bg-orange-950/40 border border-orange-800/30 flex items-center justify-center text-orange-400 shrink-0">
+              <Dumbbell className="w-7 h-7" />
             </div>
           )}
-
-          <div>
-            <div className="flex flex-wrap items-center gap-2 mb-2">
-              <span className="text-xs font-bold px-3 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/30 uppercase tracking-wider">
-                {history.muscle_group}
-              </span>
-              <span className="text-xs text-gray-400">
-                {history.trained_weeks_count} trained weeks / {history.skipped_weeks_count} skipped
-              </span>
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
+          <div className="min-w-0 flex-1">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30 uppercase tracking-wider">
+              {history.muscle_group}
+            </span>
+            <h1 className="text-xl sm:text-3xl font-black text-white tracking-tight mt-1 leading-tight">
               {history.exercise_name}
             </h1>
-
-            <p className="text-xs text-gray-400 mt-2">
-              Historical performance tracking and progressive overload analytics across all synchronized Garmin sessions.
+            <p className="text-[11px] text-gray-500 mt-0.5">
+              {history.trained_weeks_count} sessions · {history.skipped_weeks_count} weeks skipped
             </p>
           </div>
+          <div className="hidden sm:flex items-center gap-3 bg-[#0A0C10] p-3 rounded-2xl border border-white/5 shrink-0">
+            <Trophy className="w-6 h-6 text-yellow-400" />
+            <div>
+              <span className="text-[10px] text-gray-500 font-bold uppercase block">Best</span>
+              <span className="text-lg font-black text-white">
+                {fmtWeight(history.all_time_pr_weight_lb ?? history.all_time_pr_weight_kg)} lb
+                <span className="text-xs text-gray-400 font-semibold"> × {history.all_time_pr_reps}</span>
+              </span>
+            </div>
+          </div>
         </div>
-
-        {/* PR highlight card */}
-        <div className="flex items-center gap-4 bg-[#0A0C10] p-4 rounded-2xl border border-white/5 shrink-0">
-          <div className="w-12 h-12 rounded-xl bg-yellow-500/10 flex items-center justify-center text-yellow-400">
-            <Trophy className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs text-gray-400 font-medium block">Personal Record (PR)</span>
-            <span className="text-xl sm:text-2xl font-black text-white">
-              {history.all_time_pr_weight_lb ?? history.all_time_pr_weight_kg} lb{" "}
-              <span className="text-sm font-semibold text-gray-400">× {history.all_time_pr_reps} reps</span>
-            </span>
-          </div>
+        <div className="sm:hidden mt-3 flex items-center gap-2 text-xs text-gray-300 bg-[#0A0C10] px-3 py-2 rounded-xl border border-white/5">
+          <Trophy className="w-4 h-4 text-yellow-400" />
+          <span>Best:</span>
+          <span className="font-black text-white">
+            {fmtWeight(history.all_time_pr_weight_lb ?? history.all_time_pr_weight_kg)} lb × {history.all_time_pr_reps}
+          </span>
         </div>
       </div>
 
-      {/* NEXT WEEK SUGGESTION CARD (If available) */}
-      {history.recommendation && (
-        <div className="bg-gradient-to-br from-[#1E1B4B]/60 via-[#181C26] to-[#12151D] p-5 sm:p-7 rounded-3xl border border-purple-500/30 shadow-xl space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-purple-400 font-bold text-sm tracking-wide uppercase">
-              <Sparkles className="w-4 h-4" />
-              <span>Next Week Suggestion</span>
-            </div>
-            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 self-start sm:self-auto">
-              Confidence: {(history.recommendation.confidence * 100).toFixed(0)}%
+      {/* Next session target */}
+      {rec && (
+        <div className="rounded-3xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/40 via-[#12151D] to-[#12151D] p-4 sm:p-6 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase tracking-wider">
+              <Target className="w-4 h-4" />
+              Next session target
+            </span>
+            {rec.headline && (
+              <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                {rec.headline}
+              </span>
+            )}
+          </div>
+          <div className="flex items-end gap-3 flex-wrap">
+            <span className="text-3xl sm:text-4xl font-black text-white leading-none">
+              {rec.suggested_weight > 0 ? `${fmtWeight(rec.suggested_weight)} lb` : "Bodyweight"}
+            </span>
+            <span className="text-base sm:text-lg font-bold text-emerald-300 leading-none pb-0.5">
+              {rec.suggested_sets} × {rec.suggested_reps} reps
             </span>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 bg-[#0A0C10]/60 p-4 rounded-2xl border border-white/5 text-center">
-            <div>
-              <span className="text-xs text-gray-400 block mb-1">Suggested Weight</span>
-              <span className="text-xl sm:text-2xl font-black text-white">
-                {history.recommendation.suggested_weight} lb
-              </span>
-            </div>
-            <div>
-              <span className="text-xs text-gray-400 block mb-1">Target Reps</span>
-              <span className="text-xl sm:text-2xl font-black text-purple-300">
-                {history.recommendation.suggested_reps} reps
-              </span>
-            </div>
-            <div>
-              <span className="text-xs text-gray-400 block mb-1">Recommended Sets</span>
-              <span className="text-xl sm:text-2xl font-black text-white">
-                {history.recommendation.suggested_sets} sets
-              </span>
-            </div>
-          </div>
-
-          <div>
-            <span className="text-xs font-bold text-gray-300 uppercase tracking-wider block mb-2">
-              Rationale & Progression Drivers
-            </span>
-            <ul className="space-y-1.5 text-xs text-gray-300">
-              {history.recommendation.reasons.map((reason, idx) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <span className="text-purple-400 font-bold">•</span>
-                  <span>{reason}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ul className="space-y-1 text-xs text-gray-300">
+            {rec.reasons.map((r, i) => (
+              <li key={i} className="flex gap-2">
+                <span className="text-emerald-500">•</span>
+                <span>{r}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
-      {/* Progression Charts (Weight & 1RM) */}
-      <div className="bg-[#12151D] rounded-3xl p-5 sm:p-6 border border-white/5 shadow-md space-y-4">
-        <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-orange-400" />
-          <span>Historical Evolution (Best Weight & Estimated 1RM)</span>
+      {/* Weight progress */}
+      <div className="bg-[#12151D] rounded-3xl p-4 sm:p-6 border border-white/5 space-y-3">
+        <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+          <TrendingUp className="w-4 h-4 text-orange-400" />
+          Weight progress
         </h3>
+        <WeightProgressChart points={chartPoints} />
+      </div>
 
-        <div className="h-64 sm:h-72">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#252938" />
-              <XAxis dataKey="week" stroke="#6B7280" />
-              <YAxis stroke="#6B7280" domain={["auto", "auto"]} unit=" lb" />
-              <Tooltip contentStyle={{ backgroundColor: "#181C26", borderColor: "#374151", borderRadius: "12px" }} />
-              <Line type="monotone" dataKey="weight" name="Best Weight (lb)" stroke="#F97316" strokeWidth={3} dot={{ r: 4 }} />
-              <Line type="monotone" dataKey="orm" name="Estimated 1RM (lb)" stroke="#8B5CF6" strokeWidth={2} strokeDasharray="4 4" dot={{ r: 3 }} />
-            </LineChart>
-          </ResponsiveContainer>
+      {/* Session history */}
+      <div className="space-y-3">
+        <div className="flex items-baseline justify-between px-1">
+          <h3 className="text-sm sm:text-base font-bold text-white">Session history</h3>
+          <span className="text-[11px] text-gray-500">newest first · working sets only</span>
+        </div>
+
+        {!currentWeekTrained && rows.length > 0 && (
+          <div className="flex items-center gap-2 text-[11px] text-gray-500 px-1">
+            <CalendarX className="w-3.5 h-3.5" />
+            Not trained this week yet
+          </div>
+        )}
+
+        <div className="space-y-2.5">
+          {visibleRows.map((row, idx) =>
+            row.kind === "gap" ? (
+              <div key={`gap-${idx}`} className="flex items-center gap-3 px-2">
+                <div className="h-px flex-1 bg-white/5" />
+                <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap">
+                  {row.weeks} {row.weeks === 1 ? "week" : "weeks"} skipped
+                </span>
+                <div className="h-px flex-1 bg-white/5" />
+              </div>
+            ) : (
+              <SessionCard key={row.week.week_start} week={row.week} prevWeight={row.prevWeight} />
+            )
+          )}
+        </div>
+
+        {rows.length > INITIAL_ROWS && (
+          <button
+            onClick={() => setShowAll((v) => !v)}
+            className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/5 text-xs font-bold text-gray-300 transition-colors"
+          >
+            <ChevronDown className={`w-4 h-4 transition-transform ${showAll ? "rotate-180" : ""}`} />
+            {showAll ? "Show less" : `Show all (${trained.length} sessions)`}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SessionCard({ week, prevWeight }: { week: ExerciseHistoryWeek; prevWeight: number | null }) {
+  const top = (week.weight_lb ?? week.best_weight_lb ?? 0) as number;
+  const diff = prevWeight !== null ? Math.round((top - prevWeight) * 10) / 10 : null;
+  const sets = week.sets_detail || [];
+  const dateIso = week.session_date || week.week_start;
+  const weekday = (() => {
+    const [y, m, d] = dateIso.split("-").map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString("en-US", { weekday: "short" });
+  })();
+
+  return (
+    <div className="bg-[#12151D] rounded-2xl border border-white/5 p-3.5 sm:p-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <span className="text-sm font-bold text-white">{fmtShortDate(dateIso)}</span>
+          <span className="text-[11px] text-gray-500 ml-1.5">{weekday}</span>
+          {week.sessions_in_week > 1 && (
+            <span className="text-[10px] text-gray-500 ml-1.5">· best of {week.sessions_in_week}</span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-base font-black text-white">{top > 0 ? `${fmtWeight(top)} lb` : "Bodyweight"}</span>
+          {diff !== null && diff !== 0 && (
+            <span
+              className={`inline-flex items-center gap-0.5 text-[11px] font-black px-1.5 py-0.5 rounded-md ${
+                diff > 0 ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"
+              }`}
+            >
+              {diff > 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+              {diff > 0 ? "+" : ""}
+              {diff}
+            </span>
+          )}
+          {diff === 0 && <span className="text-[11px] font-bold text-gray-500 px-1.5">=</span>}
         </div>
       </div>
 
-      {/* Week-by-Week Table (Distinguishing NOT_TRAINED from TRAINED) */}
-      <div className="bg-[#12151D] rounded-3xl p-5 sm:p-6 border border-white/5 shadow-md">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-base sm:text-lg font-bold text-white">Week-by-Week History</h3>
-          <span className="text-xs text-gray-400">Total weeks: {history.total_weeks_analyzed}</span>
+      {sets.length > 0 && (
+        <div className="mt-3 grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+          {sets.map((s) => {
+            const lighter = s.weight_lb < top;
+            return (
+              <div
+                key={s.set_num}
+                className={`rounded-xl px-1 py-1.5 text-center border ${
+                  lighter ? "bg-amber-500/10 border-amber-500/25" : "bg-white/[0.04] border-white/5"
+                }`}
+              >
+                <span className="block text-[9px] font-bold text-gray-500 uppercase">Set {s.set_num}</span>
+                <span className="block text-lg font-black text-white leading-tight">{s.reps}</span>
+                <span className={`block text-[9px] font-semibold ${lighter ? "text-amber-300" : "text-gray-500"}`}>
+                  {lighter ? `${fmtWeight(s.weight_lb)} lb` : "reps"}
+                </span>
+              </div>
+            );
+          })}
         </div>
+      )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm">
-            <thead>
-              <tr className="border-b border-white/10 text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                <th className="pb-3 px-3">Week</th>
-                <th className="pb-3 px-3">Weight</th>
-                <th className="pb-3 px-3">Series Reps</th>
-                <th className="pb-3 px-3">Sets</th>
-                <th className="pb-3 px-3">Volume</th>
-                <th className="pb-3 px-3">Estimated 1RM</th>
-                <th className="pb-3 px-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5">
-              {history.weeks.map((w, idx) => {
-                const isTrained = w.status === "TRAINED";
-                const displayWeight = w.weight_lb ?? w.best_weight_lb ?? w.best_weight_kg;
-                return (
-                  <tr
-                    key={idx}
-                    className={`transition-colors ${isTrained ? "hover:bg-white/5" : "bg-white/[0.01] text-gray-500"}`}
-                  >
-                    <td className="py-3 px-3 font-medium text-gray-200 whitespace-nowrap">{w.week_label}</td>
-                    <td className="py-3 px-3">
-                      {isTrained ? (
-                        <div>
-                          <span className="font-bold text-white text-sm">
-                            {displayWeight} lb
-                          </span>
-                          {w.weight_dropped && (
-                            <div className="flex items-center gap-1 text-[11px] font-semibold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20 mt-1 max-w-fit">
-                              <TrendingDown className="w-3 h-3 text-amber-400 shrink-0" />
-                              <span>{w.weight_drop_note || "Dropped weight in later set"}</span>
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="py-3 px-3">
-                      {isTrained ? (
-                        <div>
-                          <span className="font-mono font-bold text-white text-xs bg-white/5 px-2.5 py-1 rounded-lg border border-white/10 inline-block tracking-wide">
-                            {w.reps_breakdown || `${w.reps} reps`}
-                          </span>
-                          {w.sets_detail && w.sets_detail.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                              {w.sets_detail.map((s) => (
-                                <span
-                                  key={s.set_num}
-                                  className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
-                                    s.is_drop
-                                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                                      : "bg-white/5 text-gray-400 border border-white/5"
-                                  }`}
-                                  title={`Set ${s.set_num}: ${s.weight_lb} lb × ${s.reps} reps${s.is_drop ? " (Weight dropped)" : ""}`}
-                                >
-                                  S{s.set_num}: {s.reps}r {s.is_drop ? `(↓${s.weight_lb}lb)` : ""}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="py-3 px-3 text-gray-400">
-                      {isTrained ? `${w.sets}` : "—"}
-                    </td>
-                    <td className="py-3 px-3 text-gray-300 font-mono">
-                      {isTrained && (w.volume_lb ?? w.volume_kg) ? `${(w.volume_lb ?? w.volume_kg)!.toLocaleString()} lb` : "—"}
-                    </td>
-                    <td className="py-3 px-3 font-semibold text-orange-400 font-mono">
-                      {isTrained ? `${w.estimated_1rm} lb` : "—"}
-                    </td>
-                    <td className="py-3 px-3">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                          isTrained
-                            ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                            : "bg-gray-800 text-gray-400 border border-gray-700/50"
-                        }`}
-                      >
-                        {isTrained ? "TRAINED" : "NOT TRAINED"}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-gray-500">
+        <span>{week.sets ?? sets.length} sets</span>
+        {(week.volume_lb ?? 0) > 0 && <span>{Math.round(week.volume_lb as number).toLocaleString()} lb volume</span>}
+        {(week.warmup_sets ?? 0) > 0 && (
+          <span className="text-gray-600">+{week.warmup_sets} warm-up {week.warmup_sets === 1 ? "set" : "sets"} hidden</span>
+        )}
+        {week.weight_dropped && <span className="text-amber-400/80">{week.weight_drop_note}</span>}
       </div>
     </div>
   );

@@ -18,41 +18,61 @@ import {
   CalendarDays,
   Filter,
   RefreshCw,
+  Plus,
+  Sparkles,
 } from "lucide-react";
 import {
   fetchWeekCalendar,
   fetchMonthCalendar,
+  fetchTodayPlan,
   triggerGarminSync,
+  localISODate,
   WeekCalendarResponse,
   MonthCalendarResponse,
+  TodayPlanResponse,
 } from "@/lib/api";
+import ManualSessionModal from "@/components/ManualSessionModal";
 
-const HISTORICAL_MONTHS = [
-  { label: "Jul 2025", date: "2025-07-07", monthKey: "2025-07" },
-  { label: "Aug 2025", date: "2025-08-04", monthKey: "2025-08" },
-  { label: "Sep 2025", date: "2025-09-01", monthKey: "2025-09" },
-  { label: "Oct 2025", date: "2025-10-06", monthKey: "2025-10" },
-  { label: "Nov 2025", date: "2025-11-03", monthKey: "2025-11" },
-  { label: "Dec 2025", date: "2025-12-01", monthKey: "2025-12" },
-  { label: "Jan 2026", date: "2026-01-05", monthKey: "2026-01" },
-  { label: "Feb 2026", date: "2026-02-02", monthKey: "2026-02" },
-  { label: "Mar 2026", date: "2026-03-02", monthKey: "2026-03" },
-  { label: "Apr 2026", date: "2026-04-06", monthKey: "2026-04" },
-  { label: "May 2026", date: "2026-05-04", monthKey: "2026-05" },
-  { label: "Jun 2026", date: "2026-06-01", monthKey: "2026-06" },
-  { label: "Jul 2026", date: "2026-07-06", monthKey: "2026-07" },
-  { label: "Aug 2026", date: "2026-08-03", monthKey: "2026-08" },
-  { label: "Sep 2026", date: "2026-09-07", monthKey: "2026-09" },
-];
+const SPLIT_EMOJI: Record<string, string> = {
+  chest: "🏋️",
+  legs: "🦵",
+  back: "🧗",
+  glutes: "🍑",
+  shoulders: "💪",
+  upper: "⚡",
+  recovery: "🩹",
+};
+
+type CalendarFilter = "all" | "running" | "gym" | "manual";
+
+/** Month chips from Jul 2025 to the current month (date = first Monday, so week view lands inside the month). */
+function buildMonthChips() {
+  const chips: { label: string; date: string; monthKey: string }[] = [];
+  const now = new Date();
+  const cursor = new Date(2025, 6, 1);
+  while (cursor.getFullYear() < now.getFullYear() || (cursor.getFullYear() === now.getFullYear() && cursor.getMonth() <= now.getMonth())) {
+    const firstMonday = new Date(cursor);
+    while (firstMonday.getDay() !== 1) firstMonday.setDate(firstMonday.getDate() + 1);
+    chips.push({
+      label: cursor.toLocaleDateString("en-US", { month: "short", year: "numeric" }),
+      date: localISODate(firstMonday),
+      monthKey: `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}`,
+    });
+    cursor.setMonth(cursor.getMonth() + 1);
+  }
+  return chips.reverse(); // newest first
+}
+
+const HISTORICAL_MONTHS = buildMonthChips();
 
 function DashboardContent() {
   const searchParams = useSearchParams();
   const queryDate = searchParams.get("date");
   const queryView = searchParams.get("view") as "week" | "month" | null;
-  const queryFilter = searchParams.get("type") as "all" | "running" | "gym" | null;
+  const queryFilter = searchParams.get("type") as CalendarFilter | null;
 
   const [viewMode, setViewMode] = useState<"week" | "month">(queryView || "week");
-  const [activityFilter, setActivityFilter] = useState<"all" | "running" | "gym">(queryFilter || "all");
+  const [activityFilter, setActivityFilter] = useState<CalendarFilter>(queryFilter || "all");
   const [selectedDate, setSelectedDate] = useState<string | undefined>(queryDate || undefined);
 
   const [weekData, setWeekData] = useState<WeekCalendarResponse | null>(null);
@@ -60,6 +80,16 @@ function DashboardContent() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [todayPlan, setTodayPlan] = useState<TodayPlanResponse | null>(null);
+  const [manualModal, setManualModal] = useState<{ open: boolean; id?: number | null; date?: string }>({ open: false });
+
+  useEffect(() => {
+    fetchTodayPlan()
+      .then(setTodayPlan)
+      .catch(() => setTodayPlan(null));
+  }, []);
+
+  const openManual = (id?: number | null, date?: string) => setManualModal({ open: true, id: id ?? null, date });
 
   const handleQuickSync = async () => {
     try {
@@ -73,7 +103,7 @@ function DashboardContent() {
     }
   };
 
-  const loadData = async (dateStr?: string, view?: "week" | "month", filter?: "all" | "running" | "gym") => {
+  const loadData = async (dateStr?: string, view?: "week" | "month", filter?: CalendarFilter) => {
     try {
       setLoading(true);
       setError(null);
@@ -106,7 +136,7 @@ function DashboardContent() {
     }
   }, [queryDate]);
 
-  const updateUrlParams = (newDate?: string, newView?: "week" | "month", newFilter?: "all" | "running" | "gym") => {
+  const updateUrlParams = (newDate?: string, newView?: "week" | "month", newFilter?: CalendarFilter) => {
     const v = newView || viewMode;
     const f = newFilter || activityFilter;
     const d = newDate !== undefined ? newDate : selectedDate;
@@ -132,7 +162,7 @@ function DashboardContent() {
     updateUrlParams(selectedDate, mode, activityFilter);
   };
 
-  const handleFilterToggle = (type: "all" | "running" | "gym") => {
+  const handleFilterToggle = (type: CalendarFilter) => {
     setActivityFilter(type);
     updateUrlParams(selectedDate, viewMode, type);
   };
@@ -220,7 +250,27 @@ function DashboardContent() {
               <span>🏋️</span>
               <span>Gym</span>
             </button>
+            <button
+              onClick={() => handleFilterToggle("manual")}
+              className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                activityFilter === "manual"
+                  ? "bg-violet-500/30 text-violet-200 border border-violet-500/40"
+                  : "text-gray-400 hover:text-white"
+              }`}
+            >
+              <span>🩺</span>
+              <span className="hidden sm:inline">Therapy</span>
+            </button>
           </div>
+
+          {/* Add a manual training (therapy / strengthening / mobility) */}
+          <button
+            onClick={() => openManual(null, localISODate())}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-violet-500 hover:bg-violet-400 text-black text-xs font-black shadow-lg shadow-violet-500/20 active:scale-95 transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add training</span>
+          </button>
         </div>
       </div>
 
@@ -284,7 +334,7 @@ function DashboardContent() {
                   : monthData?.first_day || ""
               }
               min="2025-07-07"
-              max="2026-12-31"
+              max={localISODate()}
               onChange={(e) => {
                 if (e.target.value) navigateToDate(e.target.value);
               }}
@@ -344,6 +394,50 @@ function DashboardContent() {
             Retry
           </button>
         </div>
+      )}
+
+      {/* TODAY'S TRAINING SUGGESTION */}
+      {todayPlan && (
+        <Link
+          href={todayPlan.suggested_split ? `/today?split=${todayPlan.suggested_split}` : "/today"}
+          className="block rounded-3xl border border-orange-500/30 bg-gradient-to-r from-orange-500/15 via-[#161A24] to-[#12151D] p-4 sm:p-5 hover:border-orange-400/60 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-orange-500/20 flex items-center justify-center text-2xl shrink-0">
+              {todayPlan.trained_today.length > 0 ? "✅" : todayPlan.suggested_split ? SPLIT_EMOJI[todayPlan.suggested_split] || "🏋️" : "🎉"}
+            </div>
+            <div className="min-w-0 flex-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-orange-300 flex items-center gap-1">
+                <Sparkles className="w-3 h-3" /> Today&apos;s suggestion
+              </span>
+              <span className="block text-base sm:text-lg font-black text-white truncate">
+                {todayPlan.trained_today.length > 0
+                  ? `Done today: ${todayPlan.trained_today.map((t) => t.name).join(", ")}`
+                  : todayPlan.suggested_split
+                  ? todayPlan.splits.find((x) => x.key === todayPlan.suggested_split)?.label
+                  : "All gym days done this week"}
+              </span>
+              <span className="block text-[11px] text-gray-400">
+                {todayPlan.done_count}/{todayPlan.total_splits} gym days this week ·{" "}
+                {todayPlan.pending.length > 0 ? "tap to see your weights & reps" : "rest or run 🏃"}
+              </span>
+            </div>
+            <div className="hidden sm:flex items-center gap-1">
+              {todayPlan.splits.map((x) => (
+                <span
+                  key={x.key}
+                  title={x.label}
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center text-sm ${
+                    x.done_this_week ? "bg-emerald-500/20" : x.is_suggested ? "bg-orange-500/25 ring-1 ring-orange-400/60" : "bg-white/5 opacity-50"
+                  }`}
+                >
+                  {x.emoji}
+                </span>
+              ))}
+            </div>
+            <ArrowRight className="w-5 h-5 text-orange-300 shrink-0" />
+          </div>
+        </Link>
       )}
 
       {/* TOP METRIC CARDS */}
@@ -434,19 +528,24 @@ function DashboardContent() {
             </div>
           </div>
 
-          {/* Card 6: Overload Status */}
-          <div className="bg-[#12151D] p-3 sm:p-4 rounded-2xl border border-emerald-500/20 shadow-md flex flex-col justify-between">
-            <div className="flex items-center justify-between text-emerald-400 text-xs font-medium">
-              <span>Progression</span>
-              <Trophy className="w-4 h-4 text-yellow-400" />
+          {/* Card 6: Therapy / manual sessions */}
+          <button
+            type="button"
+            onClick={() => handleFilterToggle(activityFilter === "manual" ? "all" : "manual")}
+            className="text-left bg-[#12151D] p-3 sm:p-4 rounded-2xl border border-violet-500/20 shadow-md flex flex-col justify-between relative overflow-hidden"
+          >
+            <div className="absolute top-0 left-0 w-1 h-full bg-violet-500" />
+            <div className="flex items-center justify-between text-violet-300 text-xs font-medium">
+              <span>Therapy</span>
+              <span className="text-xs">🩺</span>
             </div>
             <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-black text-emerald-400">
-                Active
+              <span className="text-xl sm:text-2xl font-black text-white">{activeSummary.manual_sessions ?? 0}</span>
+              <span className="text-[11px] text-violet-300/80 block mt-0.5">
+                {(activeSummary.manual_sessions ?? 0) === 1 ? "session" : "sessions"} logged
               </span>
-              <span className="text-[11px] text-gray-400 block mt-0.5">Overload Engine</span>
             </div>
-          </div>
+          </button>
         </div>
       )}
 
@@ -475,7 +574,7 @@ function DashboardContent() {
                 return (
                   <div
                     key={day.date}
-                    className={`rounded-2xl p-3 sm:p-4 flex flex-col justify-between transition-all min-h-[160px] md:min-h-[260px] ${
+                    className={`rounded-2xl p-3 sm:p-4 flex flex-col justify-between transition-all md:min-h-[260px] ${
                       day.is_today
                         ? "bg-[#161B26] border-2 border-cyan-500/40 shadow-lg shadow-cyan-500/5"
                         : hasActivities
@@ -485,30 +584,63 @@ function DashboardContent() {
                   >
                     <div>
                       {/* Day Header */}
-                      <div className="flex items-center justify-between pb-2 mb-3 border-b border-white/5">
+                      <div className={`flex items-center justify-between ${hasActivities ? "pb-2 mb-3 border-b border-white/5" : "pb-1 mb-1 md:pb-2 md:mb-3 md:border-b md:border-white/5"}`}>
                         <span className="text-xs font-bold text-gray-300 uppercase tracking-wider">
                           {day.day_name.slice(0, 3)}
                         </span>
-                        <span
-                          className={`w-7 h-7 flex items-center justify-center rounded-full text-xs font-black ${
-                            day.is_today
-                              ? "bg-cyan-500 text-black shadow-md shadow-cyan-500/30"
-                              : "text-white"
-                          }`}
-                        >
-                          {day.day_number}
-                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openManual(null, day.date)}
+                            className="w-6 h-6 rounded-lg flex items-center justify-center text-gray-600 hover:text-violet-300 hover:bg-violet-500/10 transition-colors"
+                            title="Add therapy / other training on this day"
+                            aria-label="Add training on this day"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                          <span
+                            className={`w-7 h-7 flex items-center justify-center rounded-full text-xs font-black ${
+                              day.is_today
+                                ? "bg-cyan-500 text-black shadow-md shadow-cyan-500/30"
+                                : "text-white"
+                            }`}
+                          >
+                            {day.day_number}
+                          </span>
+                        </div>
                       </div>
 
                       {/* List of Activities for this day */}
                       <div className="space-y-2">
                         {day.activities.map((act) => {
+                          if (act.type === "MANUAL") {
+                            return (
+                              <button
+                                type="button"
+                                key={`m-${act.id}`}
+                                onClick={() => openManual(act.id)}
+                                className="block w-full text-left p-2.5 rounded-xl border bg-violet-950/40 hover:bg-violet-950/70 border-violet-700/40 text-violet-200 transition-all active:scale-[0.98]"
+                              >
+                                <div className="flex items-center justify-between text-[11px] font-bold mb-1">
+                                  <span className="flex items-center gap-1">
+                                    {act.details?.emoji || "🩺"} {act.details?.category_label || "Therapy"}
+                                  </span>
+                                  <span className="text-gray-400 font-mono text-[10px]">{act.start_time}</span>
+                                </div>
+                                <h4 className="text-xs font-bold text-white line-clamp-1 mb-1">{act.name}</h4>
+                                <div className="flex items-center justify-between text-[11px] text-violet-300">
+                                  <span>{act.duration_minutes ? `${Math.round(act.duration_minutes)} min` : "logged"}</span>
+                                  {act.details?.has_photo && <span className="text-[10px]">📷 photo</span>}
+                                </div>
+                              </button>
+                            );
+                          }
                           const isRun = act.type === "RUNNING";
                           return (
                             <Link
                               key={act.id}
                               href={`/activities/${act.id}?from=calendar&date=${weekData.week_start}`}
-                              className={`block p-2.5 rounded-xl border transition-all hover:scale-[1.02] active:scale-[0.98] ${
+                              className={`block p-2.5 rounded-xl border transition-colors active:scale-[0.98] ${
                                 isRun
                                   ? "bg-cyan-950/40 hover:bg-cyan-950/70 border-cyan-800/40 text-cyan-200"
                                   : "bg-orange-950/40 hover:bg-orange-950/70 border-orange-800/40 text-orange-200"
@@ -516,7 +648,7 @@ function DashboardContent() {
                             >
                               <div className="flex items-center justify-between text-[11px] font-bold mb-1">
                                 <span className="flex items-center gap-1">
-                                  {isRun ? "🏃 Run" : "🏋️ Gym"}
+                                  {isRun ? "🏃 Run" : `${(act.split && SPLIT_EMOJI[act.split]) || "🏋️"} Gym`}
                                 </span>
                                 <span className="text-gray-400 font-mono text-[10px]">
                                   {act.start_time}
@@ -546,7 +678,7 @@ function DashboardContent() {
                         })}
 
                         {!hasActivities && (
-                          <div className="h-20 flex items-center justify-center text-[11px] text-gray-600 italic">
+                          <div className="md:h-20 flex items-center justify-center text-[11px] text-gray-600 italic">
                             Rest Day
                           </div>
                         )}
@@ -632,12 +764,28 @@ function DashboardContent() {
                           <div className="space-y-1 mt-1 overflow-hidden">
                             {day.activities.map((act) => {
                               const isRun = act.type === "RUNNING";
+                              if (act.type === "MANUAL") {
+                                return (
+                                  <button
+                                    type="button"
+                                    key={`m-${act.id}`}
+                                    onClick={() => openManual(act.id)}
+                                    className="block w-full p-1 sm:p-1.5 rounded-lg text-[10px] sm:text-[11px] font-semibold truncate bg-violet-950/70 text-violet-200 border border-violet-700/40 text-left"
+                                    title={act.name}
+                                  >
+                                    <div className="flex items-center justify-center sm:justify-start gap-1 truncate">
+                                      <span className="text-[9px] sm:text-[10px]">{act.details?.emoji || "🩺"}</span>
+                                      <span className="truncate hidden sm:inline">{act.name}</span>
+                                    </div>
+                                  </button>
+                                );
+                              }
                               if (activityFilter === "running") {
                                 return (
                                   <Link
                                     key={act.id}
                                     href={`/activities/${act.id}?from=calendar&date=${day.date}`}
-                                    className="block w-full py-0.5 sm:py-1 px-0.5 bg-gradient-to-b from-cyan-500/30 to-cyan-500/15 hover:from-cyan-500/40 hover:to-cyan-500/25 text-cyan-200 border border-cyan-500/50 rounded-md sm:rounded-lg text-center shadow-sm transition-all hover:scale-105 active:scale-95"
+                                    className="block w-full py-0.5 sm:py-1 px-0.5 bg-gradient-to-b from-cyan-500/30 to-cyan-500/15 hover:from-cyan-500/40 hover:to-cyan-500/25 text-cyan-200 border border-cyan-500/50 rounded-md sm:rounded-lg text-center shadow-sm transition-colors active:scale-95"
                                     title={`${act.name} (${act.start_time}) - ${act.details?.distance_km} km`}
                                   >
                                     <div className="flex flex-col items-center justify-center leading-none py-0.5">
@@ -669,9 +817,9 @@ function DashboardContent() {
                                       </span>
                                     </div>
                                   ) : (
-                                    <div className="flex items-center gap-1 truncate">
-                                      <span className="text-[9px] sm:text-[10px]">🏋️</span>
-                                      <span className="truncate">{act.name}</span>
+                                    <div className="flex items-center justify-center sm:justify-start gap-1 truncate">
+                                      <span className="text-[9px] sm:text-[10px]">{(act.split && SPLIT_EMOJI[act.split]) || "🏋️"}</span>
+                                      <span className="truncate hidden sm:inline">{act.name}</span>
                                     </div>
                                   )}
                                 </Link>
@@ -688,6 +836,14 @@ function DashboardContent() {
           )}
         </div>
       )}
+
+      <ManualSessionModal
+        open={manualModal.open}
+        sessionId={manualModal.id}
+        defaultDate={manualModal.date}
+        onClose={() => setManualModal({ open: false })}
+        onChanged={() => loadData(selectedDate, viewMode, activityFilter)}
+      />
     </div>
   );
 }

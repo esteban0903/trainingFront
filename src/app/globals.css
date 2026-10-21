@@ -46,3 +46,26 @@ body {
   transform: translateY(-2px);
 }
 
+
+/* Form inputs (dark) */
+@layer components {
+  .input {
+    @apply w-full bg-[#0A0C10] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white placeholder:text-gray-600 focus:outline-none focus:border-violet-400/60 transition-colors;
+    color-scheme: dark;
+  }
+}
+
+/* Hide scrollbar on horizontal chip rows */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+/* iOS: avoid zoom on input focus by keeping 16px on small screens */
+@media (max-width: 640px) {
+  .input {
+    font-size: 16px;
+  }
+}

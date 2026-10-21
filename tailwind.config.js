@@ -8,6 +8,16 @@ module.exports = {
   darkMode: "class",
   theme: {
     extend: {
+      keyframes: {
+        fadeIn: { "0%": { opacity: "0" }, "100%": { opacity: "1" } },
+        scaleUp: { "0%": { opacity: "0", transform: "scale(0.97)" }, "100%": { opacity: "1", transform: "scale(1)" } },
+        slideUp: { "0%": { opacity: "0", transform: "translateY(24px)" }, "100%": { opacity: "1", transform: "translateY(0)" } },
+      },
+      animation: {
+        fadeIn: "fadeIn 0.2s ease-out",
+        scaleUp: "scaleUp 0.18s ease-out",
+        slideUp: "slideUp 0.22s ease-out",
+      },
       colors: {
         background: "#0A0C10",
         surface: "#12151D",

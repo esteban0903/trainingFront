@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, use, Suspense } from "react";
+import { useCallback, useEffect, useState, use, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
@@ -12,19 +12,19 @@ import {
   ChevronRight,
   X,
   Image as ImageIcon,
+  Heart,
+  Zap,
+  Loader2,
 } from "lucide-react";
 import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  LineChart,
-  Line,
-  CartesianGrid,
-} from "recharts";
-import { fetchActivityDetail, ActivityDetailResponse, BACKEND_URL } from "@/lib/api";
+  fetchActivityDetail,
+  updateSetWarmup,
+  ActivityDetailResponse,
+  RunningSplitData,
+  StrengthSetData,
+  BACKEND_URL,
+  fmtWeight,
+} from "@/lib/api";
 
 
 function ActivityDetailContent({ id }: { id: string }) {
@@ -64,21 +64,40 @@ function ActivityDetailContent({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [selectedImageModal, setSelectedImageModal] = useState<{ url: string; name: string } | null>(null);
 
-  useEffect(() => {
-    async function loadData() {
+  const [savingSet, setSavingSet] = useState<number | null>(null);
+
+  const loadData = useCallback(
+    async (silent = false) => {
       try {
-        setLoading(true);
+        if (!silent) setLoading(true);
         const data = await fetchActivityDetail(id);
         setActivity(data);
       } catch (err: any) {
         console.error(err);
         setError("Failed to load activity details.");
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
       }
-    }
+    },
+    [id]
+  );
+
+  useEffect(() => {
     loadData();
-  }, [id]);
+  }, [loadData]);
+
+  const toggleWarmup = async (set: StrengthSetData) => {
+    if (!set.id) return;
+    try {
+      setSavingSet(set.id);
+      await updateSetWarmup(set.id, !set.is_warmup);
+      await loadData(true);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setSavingSet(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -142,12 +161,15 @@ function ActivityDetailContent({ id }: { id: string }) {
               >
                 {isRunning ? "🏃 Running" : "🏋️ Strength Training"}
               </span>
-              <span className="text-xs text-gray-400">Garmin ID: {activity.garmin_activity_id}</span>
             </div>
 
             <h1 className="text-xl sm:text-3xl font-black text-white tracking-tight">
+              {activity.split_emoji ? `${activity.split_emoji} ` : ""}
               {activity.name}
             </h1>
+            {activity.original_name && activity.original_name !== activity.name && (
+              <p className="text-[11px] text-gray-500 mt-0.5">Garmin name: “{activity.original_name}”</p>
+            )}
 
             <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs sm:text-sm text-gray-300 mt-2">
               <span className="flex items-center gap-1.5">
@@ -225,78 +247,8 @@ function ActivityDetailContent({ id }: { id: string }) {
             </div>
           </div>
 
-          {/* Splits Table */}
-          <div className="bg-[#12151D] rounded-2xl p-4 sm:p-6 border border-white/5 shadow-md">
-            <h3 className="text-base sm:text-lg font-bold text-white mb-4 flex items-center gap-2">
-              <span>Kilometer Splits (Garmin Laps)</span>
-            </h3>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead>
-                  <tr className="border-b border-white/10 text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                    <th className="pb-3 px-3">Km</th>
-                    <th className="pb-3 px-3">Time</th>
-                    <th className="pb-3 px-3">Pace</th>
-                    <th className="pb-3 px-3">Avg HR</th>
-                    <th className="pb-3 px-3">Max HR</th>
-                    <th className="pb-3 px-3">Calories</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {activity.running.splits.map((split) => (
-                    <tr key={split.lap_index} className="hover:bg-white/5 transition-colors">
-                      <td className="py-3 px-3 font-bold text-white">Km {split.lap_index}</td>
-                      <td className="py-3 px-3 text-gray-300 font-mono">{split.duration_formatted}</td>
-                      <td className="py-3 px-3 text-cyan-400 font-bold font-mono">{split.pace_formatted}</td>
-                      <td className="py-3 px-3 text-rose-300">{split.average_hr ? `${split.average_hr} bpm` : "—"}</td>
-                      <td className="py-3 px-3 text-rose-400">{split.max_hr ? `${split.max_hr} bpm` : "—"}</td>
-                      <td className="py-3 px-3 text-gray-400">{split.calories || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Graphs (Pace & Heart Rate) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Pace per KM */}
-            <div className="bg-[#12151D] rounded-2xl p-4 sm:p-6 border border-white/5">
-              <h4 className="text-sm font-bold text-gray-200 mb-4">Pace Progression (Sec per Km)</h4>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={activity.running.splits}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#252938" />
-                    <XAxis dataKey="lap_index" stroke="#6B7280" tickFormatter={(v) => `Km ${v}`} />
-                    <YAxis stroke="#6B7280" domain={["auto", "auto"]} />
-                    <Tooltip
-                      contentStyle={{ backgroundColor: "#181C26", borderColor: "#374151", borderRadius: "12px" }}
-                      formatter={(val: any) => [`${Math.floor(val / 60)}:${(val % 60).toFixed(0).padStart(2, "0")} /km`, "Pace"]}
-                    />
-                    <Bar dataKey="pace_sec_km" fill="#0284C7" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            {/* Heart Rate per KM */}
-            <div className="bg-[#12151D] rounded-2xl p-4 sm:p-6 border border-white/5">
-              <h4 className="text-sm font-bold text-gray-200 mb-4">Heart Rate per Km</h4>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={activity.running.splits}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#252938" />
-                    <XAxis dataKey="lap_index" stroke="#6B7280" tickFormatter={(v) => `Km ${v}`} />
-                    <YAxis stroke="#6B7280" domain={["auto", "auto"]} />
-                    <Tooltip contentStyle={{ backgroundColor: "#181C26", borderColor: "#374151", borderRadius: "12px" }} />
-                    <Line type="monotone" dataKey="average_hr" name="Avg HR" stroke="#F43F5E" strokeWidth={3} dot={{ r: 4 }} />
-                    <Line type="monotone" dataKey="max_hr" name="Max HR" stroke="#FB7185" strokeWidth={2} strokeDasharray="4 4" />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </div>
+          {/* Laps */}
+          <LapsList splits={activity.running.splits} />
         </div>
       )}
 
@@ -370,12 +322,22 @@ function ActivityDetailContent({ id }: { id: string }) {
                     {/* Automatic Comparison Badge vs Last Valid Session */}
                     <div className="flex items-center justify-between sm:justify-end gap-3">
                       <div className="text-left sm:text-right">
-                        <span className="text-xs font-semibold px-3 py-1 rounded-xl bg-white/5 border border-white/10 text-emerald-400 block whitespace-nowrap">
+                        <span
+                          className={`text-xs font-semibold px-3 py-1 rounded-xl border inline-block ${
+                            prog.status === "NEW_PR"
+                              ? "bg-yellow-500/10 border-yellow-500/30 text-yellow-300"
+                              : prog.status.startsWith("PROGRESSION")
+                              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                              : prog.status === "REGRESSION" || prog.status === "DELOAD_VOLUME"
+                              ? "bg-rose-500/10 border-rose-500/30 text-rose-300"
+                              : "bg-white/5 border-white/10 text-gray-300"
+                          }`}
+                        >
                           {prog.badge_text}
                         </span>
                         {prog.has_previous && prog.previous && (
                           <span className="text-[11px] text-gray-400 block mt-1">
-                            Previous: {prog.previous.weight_lb ?? prog.previous.weight_kg} lb × {prog.previous.max_reps} reps
+                            Last time: {fmtWeight(prog.previous.weight_lb ?? prog.previous.weight_kg)} lb × {prog.previous.max_reps} reps
                           </span>
                         )}
                       </div>
@@ -393,15 +355,15 @@ function ActivityDetailContent({ id }: { id: string }) {
                   {/* Summary Metric Strip for this exercise */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 bg-[#0A0C10] p-3 rounded-2xl border border-white/5 text-center text-xs">
                     <div>
-                      <span className="text-gray-400 block mb-0.5 text-[11px]">Best Weight</span>
+                      <span className="text-gray-400 block mb-0.5 text-[11px]">Top Weight</span>
                       <span className="text-sm sm:text-base font-black text-white">{ex.best_weight_lb ?? ex.best_weight_kg} lb</span>
                     </div>
                     <div>
-                      <span className="text-gray-400 block mb-0.5 text-[11px]">Max Reps</span>
+                      <span className="text-gray-400 block mb-0.5 text-[11px]">Reps @ Top</span>
                       <span className="text-sm sm:text-base font-black text-white">{ex.max_reps} reps</span>
                     </div>
                     <div>
-                      <span className="text-gray-400 block mb-0.5 text-[11px]">Active Sets</span>
+                      <span className="text-gray-400 block mb-0.5 text-[11px]">Working Sets</span>
                       <span className="text-sm sm:text-base font-black text-white">{ex.total_active_sets}</span>
                     </div>
                     <div>
@@ -412,65 +374,63 @@ function ActivityDetailContent({ id }: { id: string }) {
                     </div>
                   </div>
 
-                  {/* Sets Table with Dedicated Rest Column in Minutes */}
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs sm:text-sm">
-                      <thead>
-                        <tr className="border-b border-white/5 text-gray-400 font-medium">
-                          <th className="py-2.5 px-3">Set</th>
-                          <th className="py-2.5 px-3">Weight (lb)</th>
-                          <th className="py-2.5 px-3">Reps</th>
-                          <th className="py-2.5 px-3">Rest</th>
-                          <th className="py-2.5 px-3 text-right">Volume (lb)</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-white/5">
-                        {ex.sets
-                          .filter((s) => s.set_type === "ACTIVE")
-                          .map((s, idx) => {
-                            const weightVal = s.weight_lb ?? s.weight_kg ?? 0;
-                            const repsVal = s.reps ?? 0;
-                            const setVol = weightVal * repsVal;
-                            const restMinText =
-                              s.rest_minutes !== undefined && s.rest_minutes !== null
-                                ? `${s.rest_minutes} min`
-                                : s.rest_seconds
-                                ? `${Math.round((s.rest_seconds / 60) * 10) / 10} min`
-                                : "—";
-
-                            return (
-                              <tr
-                                key={s.set_order || idx}
-                                className="hover:bg-white/5 transition-colors"
+                  {/* Sets */}
+                  <div className="space-y-1.5">
+                    {(() => { let workNo = 0; return ex.sets
+                      .filter((st) => st.set_type !== "REST")
+                      .map((st, idx) => {
+                        const w = st.weight_lb ?? st.weight_kg ?? 0;
+                        const reps = st.reps ?? 0;
+                        const warm = !!st.is_warmup || st.set_type === "WARMUP";
+                        if (!warm) workNo += 1;
+                        const rest =
+                          st.rest_minutes != null
+                            ? `${st.rest_minutes}′`
+                            : st.rest_seconds
+                            ? `${Math.round((st.rest_seconds / 60) * 10) / 10}′`
+                            : null;
+                        return (
+                          <div
+                            key={st.id ?? idx}
+                            className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 border ${
+                              warm ? "bg-transparent border-dashed border-white/10 opacity-60" : "bg-[#0A0C10] border-white/5"
+                            }`}
+                          >
+                            <span
+                              className={`w-6 h-6 shrink-0 rounded-lg flex items-center justify-center text-[11px] font-black ${
+                                warm ? "bg-white/5 text-gray-500" : "bg-orange-500/15 text-orange-300"
+                              }`}
+                            >
+                              {warm ? "W" : workNo}
+                            </span>
+                            <span className={`text-sm font-black ${warm ? "text-gray-400" : "text-white"}`}>
+                              {w > 0 ? `${fmtWeight(w)} lb` : "Bodyweight"}
+                            </span>
+                            <span className="text-sm font-bold text-gray-400">× {reps || "—"}</span>
+                            <span className="flex-1" />
+                            {rest && !warm && (
+                              <span className="text-[10px] font-semibold text-cyan-300/80 bg-cyan-950/40 border border-cyan-800/30 rounded-md px-1.5 py-0.5">
+                                rest {rest}
+                              </span>
+                            )}
+                            {st.id && (
+                              <button
+                                type="button"
+                                onClick={() => toggleWarmup(st)}
+                                disabled={savingSet === st.id}
+                                className={`text-[10px] font-bold px-2 py-1 rounded-lg border transition-colors ${
+                                  warm
+                                    ? "border-amber-500/40 text-amber-300 bg-amber-500/10"
+                                    : "border-white/10 text-gray-500 hover:text-gray-300"
+                                }`}
+                                title={warm ? "Counted as warm-up (tap to count it as a working set)" : "Mark as warm-up"}
                               >
-                                <td className="py-2.5 px-3 font-semibold text-white">
-                                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-white/5 text-xs text-orange-300 font-bold">
-                                    {idx + 1}
-                                  </span>
-                                </td>
-                                <td className="py-2.5 px-3 font-black text-white">
-                                  {weightVal > 0 ? `${weightVal} lb` : "Bodyweight"}
-                                </td>
-                                <td className="py-2.5 px-3 font-bold text-gray-200">
-                                  {repsVal > 0 ? `${repsVal} reps` : "—"}
-                                </td>
-                                <td className="py-2.5 px-3 text-cyan-300 font-medium">
-                                  {restMinText !== "—" ? (
-                                    <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md bg-cyan-950/40 border border-cyan-800/30">
-                                      ⏱️ {restMinText}
-                                    </span>
-                                  ) : (
-                                    <span className="text-gray-500">—</span>
-                                  )}
-                                </td>
-                                <td className="py-2.5 px-3 font-mono text-right text-gray-300">
-                                  {setVol > 0 ? `${setVol.toLocaleString()} lb` : "—"}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                      </tbody>
-                    </table>
+                                {savingSet === st.id ? <Loader2 className="w-3 h-3 animate-spin" /> : warm ? "Warm-up" : "W?"}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      }); })()}
                   </div>
                 </div>
               );
@@ -548,5 +508,93 @@ export default function ActivityDetailPage({
     >
       <ActivityDetailContent id={id} />
     </Suspense>
+  );
+}
+
+
+function lapLabel(sp: RunningSplitData, idx: number, allKm: boolean): { title: string; sub: string } {
+  const meters = sp.distance_m ?? Math.round(sp.distance_km * 1000);
+  if (allKm) return { title: `Km ${idx + 1}`, sub: sp.duration_formatted };
+  const dist = meters >= 1000 ? `${(meters / 1000).toFixed(2)} km` : `${meters} m`;
+  return { title: `Lap ${idx + 1}`, sub: `${dist} · ${sp.duration_formatted}` };
+}
+
+/**
+ * Garmin laps as a vertical list (no horizontal scrolling on phones).
+ * The bar shows relative speed: longer = faster. Works for km splits and
+ * for interval sessions (200 m / 400 m laps).
+ */
+function LapsList({ splits }: { splits: RunningSplitData[] }) {
+  if (!splits || splits.length === 0) {
+    return (
+      <div className="bg-[#12151D] rounded-2xl p-6 border border-white/5 text-center text-sm text-gray-400">
+        No laps recorded for this run.
+      </div>
+    );
+  }
+  const valid = splits.filter((s) => s.pace_sec_km > 0 && s.pace_sec_km < 1200);
+  const fastest = valid.length ? Math.min(...valid.map((s) => s.pace_sec_km)) : 0;
+  const slowest = valid.length ? Math.max(...valid.map((s) => s.pace_sec_km)) : 0;
+  const allKm = splits.every((s, i) => {
+    const m = s.distance_m ?? s.distance_km * 1000;
+    return Math.abs(m - 1000) < 60 || i === splits.length - 1;
+  });
+  const maxHr = Math.max(0, ...splits.map((s) => s.average_hr || 0));
+
+  return (
+    <div className="bg-[#12151D] rounded-2xl p-3.5 sm:p-5 border border-white/5 shadow-md">
+      <div className="flex items-baseline justify-between mb-3 px-1">
+        <h3 className="text-sm sm:text-base font-bold text-white">{allKm ? "Kilometer splits" : "Laps"}</h3>
+        <span className="text-[10px] text-gray-500">bar = speed · ⚡ fastest</span>
+      </div>
+      <div className="space-y-1.5">
+        {splits.map((sp, idx) => {
+          const { title, sub } = lapLabel(sp, idx, allKm);
+          const ok = sp.pace_sec_km > 0 && sp.pace_sec_km < 1200;
+          const range = slowest - fastest || 1;
+          const pct = ok ? 35 + ((slowest - sp.pace_sec_km) / range) * 65 : 0;
+          const isFastest = ok && sp.pace_sec_km === fastest && valid.length > 1;
+          const hrHigh = sp.average_hr && maxHr ? sp.average_hr >= maxHr - 3 : false;
+          return (
+            <div
+              key={`${sp.lap_index}-${idx}`}
+              className={`grid grid-cols-[78px_1fr_auto] items-center gap-2.5 rounded-xl px-2.5 py-2 ${
+                isFastest ? "bg-cyan-500/10 border border-cyan-500/30" : "bg-[#0A0C10] border border-white/5"
+              }`}
+            >
+              <div className="min-w-0">
+                <span className="block text-xs font-black text-white">{title}</span>
+                <span className="block text-[10px] text-gray-500 truncate">{sub}</span>
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-sm font-black font-mono text-cyan-300 whitespace-nowrap">
+                    {ok ? sp.pace_formatted.replace(" /km", "") : "—"}
+                  </span>
+                  <span className="text-[9px] text-gray-500">/km</span>
+                  {isFastest && <Zap className="w-3 h-3 text-yellow-400" />}
+                </div>
+                <div className="h-1.5 mt-1 rounded-full bg-white/5 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${isFastest ? "bg-cyan-400" : "bg-cyan-700"}`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+              <div className="text-right">
+                {sp.average_hr ? (
+                  <span className={`inline-flex items-center gap-1 text-xs font-bold ${hrHigh ? "text-rose-300" : "text-rose-400/70"}`}>
+                    <Heart className="w-3 h-3" />
+                    {sp.average_hr}
+                  </span>
+                ) : (
+                  <span className="text-xs text-gray-600">—</span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }

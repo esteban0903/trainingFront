@@ -2,6 +2,8 @@ export const BACKEND_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
 
+export type ActivityKind = "RUNNING" | "STRENGTH_TRAINING" | "OTHER" | "MANUAL";
+
 export interface SystemStatus {
   has_tokens: boolean;
   mock_mode: boolean;
@@ -23,7 +25,8 @@ export interface WeekCalendarDay {
     id: number;
     garmin_activity_id: number;
     name: string;
-    type: "RUNNING" | "STRENGTH_TRAINING" | "OTHER";
+    type: ActivityKind;
+    split?: string | null;
     start_time: string;
     duration_minutes: number;
     calories: number | null;
@@ -41,6 +44,7 @@ export interface WeekCalendarResponse {
   is_current_week: boolean;
   summary: {
     total_workouts: number;
+    manual_sessions?: number;
     running_workouts: number;
     running_km: number;
     gym_workouts: number;
@@ -64,7 +68,8 @@ export interface MonthCalendarDay {
     id: number;
     garmin_activity_id: number;
     name: string;
-    type: "RUNNING" | "STRENGTH_TRAINING" | "OTHER";
+    type: ActivityKind;
+    split?: string | null;
     start_time: string;
     duration_minutes: number;
     calories: number | null;
@@ -84,6 +89,7 @@ export interface MonthCalendarResponse {
   is_current_month: boolean;
   summary: {
     total_workouts: number;
+    manual_sessions?: number;
     running_workouts: number;
     running_km: number;
     gym_workouts: number;
@@ -99,6 +105,7 @@ export interface MonthCalendarResponse {
 
 export interface RunningSplitData {
   lap_index: number;
+  distance_m?: number;
   distance_km: number;
   duration_seconds: number;
   duration_formatted: string;
@@ -111,8 +118,11 @@ export interface RunningSplitData {
 }
 
 export interface StrengthSetData {
+  id?: number;
   set_order: number;
   set_type: "ACTIVE" | "REST" | "WARMUP";
+  is_warmup?: boolean;
+  set_type_source?: "AUTO" | "USER" | "GARMIN" | null;
   reps: number | null;
   weight_kg: number | null;
   weight_lb?: number | null;
@@ -174,6 +184,9 @@ export interface ActivityDetailResponse {
   id: number;
   garmin_activity_id: number;
   name: string;
+  original_name?: string | null;
+  split?: string | null;
+  split_emoji?: string | null;
   type: "RUNNING" | "STRENGTH_TRAINING" | "OTHER";
   raw_type_key: string;
   start_time_local: string;
@@ -214,6 +227,8 @@ export interface ExerciseListItem {
 }
 
 export interface RecommendationItem {
+  action?: "INCREASE_WEIGHT" | "ADD_REPS" | "HOLD" | "RETRY_WEIGHT";
+  headline?: string;
   exercise_id: number;
   exercise_name: string;
   raw_name: string;
@@ -244,6 +259,8 @@ export interface ExerciseHistoryWeek {
   week_start: string;
   week_end: string;
   week_label: string;
+  session_date?: string | null;
+  warmup_sets?: number;
   status: "TRAINED" | "NOT_TRAINED";
   weight_lb?: number | null;
   weight_kg?: number | null;
@@ -462,3 +479,243 @@ export async function fetchRunningAnalytics(): Promise<RunningAnalyticsResponse>
   return res.json();
 }
 
+
+
+// ---------------------------------------------------------------------------
+// Warm-up toggle
+// ---------------------------------------------------------------------------
+export async function updateSetWarmup(setId: number, isWarmup: boolean): Promise<{
+  set_id: number;
+  is_warmup: boolean;
+  exercise_instance_id: number;
+  best_weight_lb: number;
+  max_reps: number;
+  total_active_sets: number;
+  total_volume_lb: number;
+}> {
+  const res = await fetch(`${API_BASE}/sets/${setId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ is_warmup: isWarmup }),
+  });
+  if (!res.ok) throw new Error("Failed to update set");
+  return res.json();
+}
+
+// ---------------------------------------------------------------------------
+// Today's plan
+// ---------------------------------------------------------------------------
+export interface PlanSetItem {
+  weight: number;
+  reps: number;
+}
+
+export interface PlanSessionSummary {
+  date: string | null;
+  weight: number;
+  reps_at_top: number[];
+  sets: PlanSetItem[];
+  working_sets: number;
+  warmup_sets: number;
+  volume: number;
+}
+
+export interface PlanSuggestion {
+  action: "INCREASE_WEIGHT" | "ADD_REPS" | "HOLD" | "RETRY_WEIGHT";
+  headline: string;
+  suggested_weight: number;
+  suggested_sets: number;
+  suggested_reps: string;
+  reasons: string[];
+  confidence: number;
+}
+
+export interface PlanExercise {
+  exercise_id: number;
+  name: string;
+  muscle_group: string;
+  image_url: string | null;
+  skipped_last_time: boolean;
+  last: PlanSessionSummary;
+  previous: PlanSessionSummary | null;
+  weight_change_vs_previous: number | null;
+  suggestion: PlanSuggestion;
+}
+
+export interface PlanSplit {
+  key: string;
+  label: string;
+  short: string;
+  emoji: string;
+  done_this_week: boolean;
+  done_on: string | null;
+  done_activity_id: number | null;
+  last_session_date: string | null;
+  is_suggested: boolean;
+}
+
+export interface TodayPlanResponse {
+  today: string;
+  week_start: string;
+  week_end: string;
+  rotation: string[];
+  splits: PlanSplit[];
+  done_count: number;
+  total_splits: number;
+  pending: string[];
+  suggested_split: string | null;
+  days_left_in_week: number;
+  trained_today: { id: number; name: string; split: string | null }[];
+  selected_split: string | null;
+  plan: {
+    split: string;
+    label: string;
+    emoji: string;
+    reference_session: {
+      activity_id: number;
+      date: string;
+      name: string;
+      days_ago: number;
+      is_this_week: boolean;
+      total_volume_lb: number;
+      total_sets: number;
+    } | null;
+    exercises: PlanExercise[];
+  } | null;
+}
+
+/** Local calendar date (YYYY-MM-DD) of the device, not UTC. */
+export function localISODate(d: Date = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export async function fetchTodayPlan(split?: string, dateStr?: string): Promise<TodayPlanResponse> {
+  const params = new URLSearchParams();
+  params.append("date", dateStr || localISODate());
+  if (split) params.append("split", split);
+  const res = await fetch(`${API_BASE}/plan/today?${params.toString()}`, { cache: "no-store" });
+  if (!res.ok) throw new Error("Failed to fetch today's plan");
+  return res.json();
+}
+
+// ---------------------------------------------------------------------------
+// Manual sessions (therapy / strengthening / mobility)
+// ---------------------------------------------------------------------------
+export type ManualCategory = "therapy" | "strengthening" | "mobility" | "other";
+
+export const MANUAL_CATEGORIES: { key: ManualCategory; label: string; emoji: string }[] = [
+  { key: "therapy", label: "Physio / Therapy", emoji: "🩺" },
+  { key: "strengthening", label: "Strengthening", emoji: "🛡️" },
+  { key: "mobility", label: "Mobility & Stretch", emoji: "🧘" },
+  { key: "other", label: "Other", emoji: "✨" },
+];
+
+export interface ManualSession {
+  id: number;
+  session_date: string;
+  start_time: string | null;
+  category: ManualCategory;
+  category_label: string;
+  emoji: string;
+  title: string;
+  description: string | null;
+  duration_minutes: number | null;
+  photo_data?: string | null;
+  has_photo?: boolean;
+  created_at: string | null;
+}
+
+export interface ManualSessionInput {
+  session_date: string;
+  start_time?: string | null;
+  category: ManualCategory;
+  title: string;
+  description?: string | null;
+  duration_minutes?: number | null;
+  photo_data?: string | null;
+  remove_photo?: boolean;
+}
+
+async function jsonOrThrow(res: Response, fallback: string) {
+  if (!res.ok) {
+    let detail = fallback;
+    try {
+      const body = await res.json();
+      if (typeof body?.detail === "string") detail = body.detail;
+    } catch {}
+    throw new Error(detail);
+  }
+  return res.json();
+}
+
+export async function fetchManualSession(id: number | string): Promise<ManualSession> {
+  const res = await fetch(`${API_BASE}/manual-sessions/${id}`, { cache: "no-store" });
+  return jsonOrThrow(res, "Failed to load session");
+}
+
+export async function createManualSession(input: ManualSessionInput): Promise<ManualSession> {
+  const res = await fetch(`${API_BASE}/manual-sessions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return jsonOrThrow(res, "Failed to save session");
+}
+
+export async function updateManualSession(id: number, input: ManualSessionInput): Promise<ManualSession> {
+  const res = await fetch(`${API_BASE}/manual-sessions/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return jsonOrThrow(res, "Failed to update session");
+}
+
+export async function deleteManualSession(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/manual-sessions/${id}`, { method: "DELETE" });
+  await jsonOrThrow(res, "Failed to delete session");
+}
+
+/** Resize + compress a picked photo in the browser so uploads stay small (~150-400 KB). */
+export function compressImage(file: File, maxSide = 1280, quality = 0.78): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read the image"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Unsupported image format"));
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return reject(new Error("Canvas not supported"));
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Small shared formatters
+// ---------------------------------------------------------------------------
+export function fmtWeight(w: number | null | undefined): string {
+  if (w === null || w === undefined) return "—";
+  if (w <= 0) return "BW";
+  return `${Number.isInteger(w) ? w : w.toFixed(1)}`;
+}
+
+export function fmtShortDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
