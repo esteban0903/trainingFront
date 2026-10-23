@@ -286,6 +286,9 @@ function RunningAnalyticsContent() {
           <p className="text-xs text-gray-400 mt-2 max-w-2xl leading-relaxed">
             Comprehensive physiological analysis for your coach: tap any distance bracket (3K, 4K, 5K...) to open the ranked pop-up comparison, and monitor weekly & monthly workload overload alerts based on the 10% rule.
           </p>
+          <Link href="/runs" className="inline-block mt-2 text-xs font-bold text-orange-300 hover:text-orange-200">
+            Plan your running days →
+          </Link>
         </div>
 
         {/* Coach Status Badge */}

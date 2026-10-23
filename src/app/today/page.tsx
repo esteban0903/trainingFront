@@ -12,11 +12,20 @@ import {
   Sparkles,
   ArrowUpRight,
   RotateCcw,
+  CalendarDays,
+  Footprints,
+  Watch,
 } from "lucide-react";
 import {
   fetchTodayPlan,
+  fetchWorkoutPushes,
+  pushWorkoutToGarmin,
   TodayPlanResponse,
   PlanExercise,
+  LoadContext,
+  WeekPlanDay,
+  WorkoutPushLog,
+  WorkoutPushResult,
   BACKEND_URL,
   fmtShortDate,
   fmtWeight,
@@ -127,6 +136,8 @@ function TodayContent() {
         </div>
       </div>
 
+      {data?.week && <WeekStrip days={data.week} unscheduled={data.unscheduled || []} />}
+
       {/* Status banners */}
       {data && data.trained_today.length > 0 && (
         <Link
@@ -188,6 +199,10 @@ function TodayContent() {
             )}
           </div>
 
+          {plan.load_context && plan.load_context.notes.length > 0 && <LoadBanner ctx={plan.load_context} />}
+
+          {plan.exercises.length > 0 && <GarminPush split={plan.split} label={plan.label} forTomorrow={(data?.trained_today.length || 0) > 0} />}
+
           {/* Legend */}
           {main.length > 0 && (
             <div className="flex items-center gap-3 text-[10px] text-gray-500 px-1">
@@ -232,6 +247,9 @@ function ExerciseTarget({ ex, compact = false }: { ex: PlanExercise; compact?: b
   const last = ex.last;
   const up = sug.action === "INCREASE_WEIGHT";
   const retry = sug.action === "RETRY_WEIGHT";
+  const down = sug.action === "DELOAD";
+  const adj = sug.running_adjustment;
+  const hist = sug.history;
   const repsLine = last.sets.length ? last.sets.map((s) => s.reps).join(" · ") : "—";
   const lighter = last.sets.some((s) => s.weight < last.weight);
 
@@ -252,12 +270,14 @@ function ExerciseTarget({ ex, compact = false }: { ex: PlanExercise; compact?: b
               ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
               : retry
               ? "bg-sky-500/15 border-sky-500/40 text-sky-300"
+              : down
+              ? "bg-violet-500/15 border-violet-500/40 text-violet-300"
               : sug.action === "HOLD"
               ? "bg-white/5 border-white/10 text-gray-300"
               : "bg-orange-500/10 border-orange-500/30 text-orange-300"
           }`}
         >
-          {up ? "⬆ weight" : retry ? "↺ retry" : sug.action === "HOLD" ? "hold" : "+1 rep"}
+          {up ? `⬆ +${sug.increment ?? 5} lb` : retry ? "↺ retry" : down ? "⬇ lighter" : sug.action === "HOLD" ? "hold" : "+1 rep"}
         </span>
       </div>
 
@@ -283,6 +303,15 @@ function ExerciseTarget({ ex, compact = false }: { ex: PlanExercise; compact?: b
         </div>
       </div>
 
+      {adj?.changed && adj.original && (
+        <div className="mt-2 flex items-center gap-1.5 text-[10px] text-sky-200 bg-sky-500/10 border border-sky-500/20 rounded-xl px-2.5 py-1.5">
+          <Footprints className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            Adjusted for running (was {adj.original.weight > 0 ? `${fmtWeight(adj.original.weight)} lb` : "BW"} × {adj.original.reps})
+          </span>
+        </div>
+      )}
+
       <button onClick={() => setOpen((v) => !v)} className="mt-2 text-[10px] font-semibold text-gray-500 hover:text-gray-300">
         {open ? "Hide why" : "Why?"}
       </button>
@@ -291,9 +320,149 @@ function ExerciseTarget({ ex, compact = false }: { ex: PlanExercise; compact?: b
           {sug.reasons.map((r, i) => (
             <li key={i}>• {r}</li>
           ))}
+          {hist && hist.sessions > 1 && (
+            <li className="text-gray-500">
+              Last {hist.sessions} sessions (since {fmtShortDate(hist.since)})
+              {hist.best_weight ? ` · best ${fmtWeight(hist.best_weight)} lb on ${fmtShortDate(hist.best_date)}` : ""}
+              {hist.e1rm_change_pct !== null ? ` · strength ${hist.e1rm_change_pct >= 0 ? "+" : ""}${hist.e1rm_change_pct}%` : ""}
+            </li>
+          )}
           {lighter && <li className="text-gray-500">* some sets were done with less weight</li>}
           {last.warmup_sets > 0 && <li className="text-gray-500">{last.warmup_sets} warm-up sets not counted</li>}
         </ul>
+      )}
+    </div>
+  );
+}
+
+const LOAD_STYLE: Record<string, string> = {
+  fresh: "border-emerald-500/30 bg-emerald-500/10 text-emerald-100",
+  caution: "border-yellow-500/30 bg-yellow-500/10 text-yellow-100",
+  fatigued: "border-orange-500/30 bg-orange-500/10 text-orange-100",
+  heavy: "border-rose-500/30 bg-rose-500/10 text-rose-100",
+};
+
+function LoadBanner({ ctx }: { ctx: LoadContext }) {
+  return (
+    <div className={`flex items-start gap-3 rounded-2xl border px-4 py-3 ${LOAD_STYLE[ctx.level]}`}>
+      <Footprints className="w-5 h-5 shrink-0 mt-0.5" />
+      <div className="text-sm">
+        <strong>{ctx.label}</strong>: {ctx.notes.join(", ")}.
+        <span className="block text-[11px] opacity-80 mt-0.5">
+          {ctx.level === "caution"
+            ? "Loads as planned, leave 1-2 reps in reserve."
+            : ctx.level === "fatigued"
+            ? "No weight increases today: same loads as last time."
+            : ctx.level === "heavy"
+            ? "One step lighter on every exercise today."
+            : ""}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function WeekStrip({ days, unscheduled }: { days: WeekPlanDay[]; unscheduled: string[] }) {
+  return (
+    <div className="bg-[#12151D] rounded-3xl border border-white/5 p-3 sm:p-4">
+      <div className="flex items-center justify-between mb-2 px-1">
+        <span className="text-[11px] font-bold text-gray-400 flex items-center gap-1.5">
+          <CalendarDays className="w-3.5 h-3.5" /> This week · gym + runs
+        </span>
+        <Link href="/runs" className="text-[11px] font-bold text-orange-300 hover:text-orange-200">
+          Plan runs →
+        </Link>
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {days.map((d) => (
+          <div
+            key={d.date}
+            className={`rounded-xl border px-0.5 py-1.5 flex flex-col items-center gap-0.5 min-w-0 ${
+              d.is_today ? "border-orange-400/60 bg-orange-500/10" : "border-white/5 bg-[#0A0C10]"
+            } ${d.is_past && !d.is_today ? "opacity-60" : ""}`}
+          >
+            <span className="text-[9px] font-bold text-gray-500 uppercase">{d.weekday}</span>
+            <span className="text-base leading-none h-5" title={d.gym ? `${d.gym.short} (${d.gym.status})` : "Rest"}>
+              {d.gym ? d.gym.emoji : "·"}
+            </span>
+            <span className={`text-[9px] font-bold truncate max-w-full ${d.gym?.status === "done" ? "text-emerald-400" : "text-gray-300"}`}>
+              {d.gym ? d.gym.short : "—"}
+            </span>
+            <span className="text-[10px] leading-none h-3" title={d.run ? `${d.run.label} (${d.run.source})` : ""}>
+              {d.run ? d.run.emoji : ""}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 px-1 text-[9px] text-gray-500">
+        <span>🟢 easy</span>
+        <span>🔴 intervals</span>
+        <span>🟠 tempo</span>
+        <span>🔵 long</span>
+        <span>🏁 race</span>
+        {unscheduled.length > 0 && <span className="text-yellow-400/80">No day left for: {unscheduled.join(", ")}</span>}
+      </div>
+    </div>
+  );
+}
+
+function GarminPush({ split, label, forTomorrow }: { split: string; label: string; forTomorrow: boolean }) {
+  const day = forTomorrow ? "tomorrow" : "today";
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState<WorkoutPushResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [last, setLast] = useState<WorkoutPushLog | null>(null);
+
+  useEffect(() => {
+    fetchWorkoutPushes(1)
+      .then((rows) => setLast(rows[0] || null))
+      .catch(() => setLast(null));
+  }, [result]);
+
+  const send = async () => {
+    try {
+      setSending(true);
+      setError(null);
+      setResult(await pushWorkoutToGarmin({ date: localISODate(forTomorrow ? new Date(Date.now() + 86400000) : new Date()), split }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not send to Garmin");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-white/10 bg-[#12151D] px-4 py-3 flex flex-col gap-2">
+      <div className="flex items-center gap-3">
+        <Watch className="w-5 h-5 text-orange-300 shrink-0" />
+        <div className="flex-1 min-w-0 text-[11px] text-gray-400">
+          {last ? (
+            <span>
+              Last sent: <strong className="text-gray-200">{last.workout_name}</strong> for {fmtShortDate(last.date)}{" "}
+              <span className={last.status === "SUCCESS" ? "text-emerald-400" : "text-rose-400"}>
+                {last.status === "SUCCESS" ? "✓" : last.status.toLowerCase()}
+              </span>
+            </span>
+          ) : (
+            <span>Tomorrow&apos;s session is sent automatically every evening.</span>
+          )}
+        </div>
+        <button
+          onClick={send}
+          disabled={sending}
+          className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-400 disabled:opacity-60 text-black text-xs font-black px-3 py-2"
+        >
+          {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Watch className="w-3.5 h-3.5" />}
+          Send for {day}
+        </button>
+      </div>
+      {error && <p className="text-[11px] text-rose-300">{error}</p>}
+      {result && (
+        <p className={`text-[11px] ${result.status === "SUCCESS" ? "text-emerald-300" : "text-yellow-300"}`}>
+          {result.status === "SUCCESS"
+            ? `${label} sent: "${result.workout_name}" updated (${result.changes?.length || 0} exercises) and scheduled for ${day}. Sync your watch.`
+            : result.message}
+        </p>
       )}
     </div>
   );

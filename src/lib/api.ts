@@ -521,17 +521,43 @@ export interface PlanSessionSummary {
 }
 
 export interface PlanSuggestion {
-  action: "INCREASE_WEIGHT" | "ADD_REPS" | "HOLD" | "RETRY_WEIGHT";
+  action: "INCREASE_WEIGHT" | "ADD_REPS" | "HOLD" | "RETRY_WEIGHT" | "DELOAD";
   headline: string;
   suggested_weight: number;
   suggested_sets: number;
   suggested_reps: string;
   reasons: string[];
   confidence: number;
+  increment?: number;
+  history?: {
+    sessions: number;
+    since: string | null;
+    best_weight: number | null;
+    best_date: string | null;
+    sessions_at_current_weight: number;
+    e1rm_change_pct: number | null;
+  };
+  running_adjustment?: {
+    level: LoadLevel;
+    label: string;
+    notes: string[];
+    changed: boolean;
+    original: { action: string; weight: number; reps: string } | null;
+  };
+}
+
+export type LoadLevel = "fresh" | "caution" | "fatigued" | "heavy";
+
+export interface LoadContext {
+  score: number;
+  level: LoadLevel;
+  label: string;
+  notes: string[];
 }
 
 export interface PlanExercise {
   exercise_id: number;
+  exercise_key?: string;
   name: string;
   muscle_group: string;
   image_url: string | null;
@@ -567,10 +593,14 @@ export interface TodayPlanResponse {
   days_left_in_week: number;
   trained_today: { id: number; name: string; split: string | null }[];
   selected_split: string | null;
+  week?: WeekPlanDay[];
+  unscheduled?: string[];
+  run_today?: RunEntry | null;
   plan: {
     split: string;
     label: string;
     emoji: string;
+    load_context?: LoadContext;
     reference_session: {
       activity_id: number;
       date: string;
@@ -581,6 +611,42 @@ export interface TodayPlanResponse {
       total_sets: number;
     } | null;
     exercises: PlanExercise[];
+  } | null;
+}
+
+export type RunKind = "easy" | "intervals" | "tempo" | "long" | "race";
+
+export const RUN_KINDS: { key: RunKind; label: string; emoji: string; hard: boolean }[] = [
+  { key: "easy", label: "Easy run", emoji: "🟢", hard: false },
+  { key: "intervals", label: "Intervals", emoji: "🔴", hard: true },
+  { key: "tempo", label: "Tempo", emoji: "🟠", hard: true },
+  { key: "long", label: "Long run", emoji: "🔵", hard: true },
+  { key: "race", label: "Race", emoji: "🏁", hard: true },
+];
+
+export interface RunEntry {
+  kind: RunKind;
+  label: string;
+  emoji: string;
+  hard: boolean;
+  source: "done" | "planned";
+  note: string | null;
+  distance_km: number | null;
+  activity_id: number | null;
+}
+
+export interface WeekPlanDay {
+  date: string;
+  weekday: string;
+  is_today: boolean;
+  is_past: boolean;
+  run: RunEntry | null;
+  gym: {
+    split: string;
+    short: string;
+    emoji: string;
+    status: "done" | "suggested";
+    load: LoadContext;
   } | null;
 }
 
@@ -599,6 +665,96 @@ export async function fetchTodayPlan(split?: string, dateStr?: string): Promise<
   const res = await fetch(`${API_BASE}/plan/today?${params.toString()}`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to fetch today's plan");
   return res.json();
+}
+
+// ---------------------------------------------------------------------------
+// Planned running days
+// ---------------------------------------------------------------------------
+export interface PlannedRun {
+  date: string;
+  kind: RunKind;
+  note: string | null;
+  label: string;
+  emoji: string;
+  hard: boolean;
+}
+
+export async function fetchPlannedRuns(start: string, end: string): Promise<PlannedRun[]> {
+  const res = await fetch(`${API_BASE}/running/planned?start=${start}&end=${end}`, { cache: "no-store" });
+  return jsonOrThrow(res, "Failed to load planned runs");
+}
+
+export async function savePlannedRuns(
+  start: string,
+  end: string,
+  runs: { date: string; kind: RunKind; note?: string | null }[]
+): Promise<PlannedRun[]> {
+  const res = await fetch(`${API_BASE}/running/planned`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ start, end, runs }),
+  });
+  return jsonOrThrow(res, "Failed to save planned runs");
+}
+
+// ---------------------------------------------------------------------------
+// Gym workouts -> Garmin
+// ---------------------------------------------------------------------------
+export interface WorkoutPushChange {
+  exercise: string;
+  exercise_key: string;
+  action: string;
+  from_weight: number;
+  to_weight: number;
+  from_reps: number | null;
+  to_reps: number | null;
+  sets_in_workout: number;
+  suggested_sets: number;
+  note: string;
+}
+
+export interface WorkoutPushResult {
+  status: "SUCCESS" | "FAILED" | "DRY_RUN" | "SKIPPED";
+  message?: string;
+  date: string;
+  split?: string;
+  workout_name?: string;
+  changes?: WorkoutPushChange[];
+  unmatched_in_workout?: string[];
+  not_in_workout?: string[];
+}
+
+export interface WorkoutPushLog {
+  id: number;
+  created_at: string | null;
+  date: string;
+  split: string;
+  workout_id: number;
+  workout_name: string | null;
+  status: string;
+  message: string | null;
+  scheduled: boolean;
+  has_backup: boolean;
+  summary: { changes: WorkoutPushChange[] } | null;
+}
+
+export async function pushWorkoutToGarmin(input: { date?: string; split?: string; dry_run?: boolean }): Promise<WorkoutPushResult> {
+  const res = await fetch(`${API_BASE}/garmin/workouts/push`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return jsonOrThrow(res, "Failed to send the workout to Garmin");
+}
+
+export async function fetchWorkoutPushes(limit = 5): Promise<WorkoutPushLog[]> {
+  const res = await fetch(`${API_BASE}/garmin/workouts/pushes?limit=${limit}`, { cache: "no-store" });
+  return jsonOrThrow(res, "Failed to load Garmin pushes");
+}
+
+export async function restoreWorkoutPush(id: number): Promise<{ status: string; workout_name: string | null }> {
+  const res = await fetch(`${API_BASE}/garmin/workouts/pushes/${id}/restore`, { method: "POST" });
+  return jsonOrThrow(res, "Failed to restore the workout");
 }
 
 // ---------------------------------------------------------------------------
