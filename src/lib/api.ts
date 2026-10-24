@@ -42,7 +42,18 @@ export interface SystemStatus {
   } | null;
 }
 
+export interface PlannedRunChip {
+  title: string | null;
+  kind: string;
+  label: string;
+  emoji: string;
+  distance_km: number | null;
+  estimated_minutes: number | null;
+  sent: boolean;
+}
+
 export interface WeekCalendarDay {
+  planned_run?: PlannedRunChip | null;
   date: string;
   day_name: string;
   day_number: number;
@@ -85,6 +96,7 @@ export interface WeekCalendarResponse {
 }
 
 export interface MonthCalendarDay {
+  planned_run?: PlannedRunChip | null;
   date: string;
   day_number: number;
   day_name: string;
@@ -206,7 +218,38 @@ export interface StrengthExerciseData {
   };
 }
 
+export interface GymImpact {
+  level: "fresh" | "caution" | "fatigued" | "heavy";
+  label: string;
+  advice: string;
+  notes: string[];
+}
+
+export interface RunEffort {
+  activity_id: number;
+  date: string;
+  type: "easy" | "intervals" | "tempo" | "long" | "race";
+  type_label: string;
+  effort: "easy" | "moderate" | "hard";
+  effort_label: string;
+  verdict: string;
+  reasons: string[];
+  data_source?: "garmin" | "history" | "basic";
+  gym_impact?: GymImpact;
+}
+
+export interface RecentRunEffort extends RunEffort {
+  name: string;
+  distance_km: number | null;
+}
+
+export async function fetchRecentRunEffort(limit = 6): Promise<{ runs: RecentRunEffort[]; latest_gym_impact: GymImpact | null }> {
+  const res = await apiFetch(`${API_BASE}/running/recent-effort?limit=${limit}`, { cache: "no-store" });
+  return jsonOrThrow(res, "Failed to load run analysis");
+}
+
 export interface ActivityDetailResponse {
+  effort?: RunEffort | null;
   id: number;
   garmin_activity_id: number;
   name: string;

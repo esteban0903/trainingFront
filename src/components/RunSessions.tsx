@@ -83,6 +83,18 @@ function SessionCard({ s, footer }: { s: RunSession; footer?: React.ReactNode })
 }
 
 /** Owner only: paste the week's runs, preview them and send them to the watch. */
+function summarizeKinds(sessions: { kind?: string }[]): string {
+  const names: Record<string, string> = { easy: "easy", intervals: "intervals", long: "long", tempo: "tempo", race: "race" };
+  const counts: Record<string, number> = {};
+  for (const x of sessions) {
+    const k = names[x.kind || "easy"] || x.kind || "easy";
+    counts[k] = (counts[k] || 0) + 1;
+  }
+  return Object.entries(counts)
+    .map(([k, n]) => `${n} ${k}`)
+    .join(", ");
+}
+
 export function RunSessionsPaste({ onSaved }: { onSaved: () => void }) {
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<RunSession[] | null>(null);
@@ -133,10 +145,10 @@ export function RunSessionsPaste({ onSaved }: { onSaved: () => void }) {
         setMessage(
           failed.length
             ? `Saved. ${ok} sent to Garmin, ${failed.length} failed (${failed[0]}). Use "Send" below to retry.`
-            : `Saved and sent to Garmin: ${ok} sessions scheduled. Sync your watch.`
+            : `Created ${r.sessions.length} sessions (${summarizeKinds(r.sessions)}) and sent ${ok} to Garmin. Sync your watch.`
         );
       } else {
-        setMessage(`Saved ${r.sessions.length} sessions in your run plan.`);
+        setMessage(`Created ${r.sessions.length} sessions (${summarizeKinds(r.sessions)}). They are on your calendar.`);
       }
       setText("");
       setPreview(null);

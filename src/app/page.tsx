@@ -686,7 +686,29 @@ function DashboardContent() {
                           );
                         })}
 
-                        {!hasActivities && (
+                        {day.planned_run && activityFilter !== "gym" && activityFilter !== "manual" && (
+                          <Link
+                            href="/runs"
+                            className="block p-2.5 rounded-xl border border-dashed border-cyan-700/50 bg-cyan-950/15 hover:bg-cyan-950/40 text-cyan-200 transition-colors"
+                            title="Planned run (pasted in Run plan)"
+                          >
+                            <div className="flex items-center justify-between text-[11px] font-bold mb-1">
+                              <span>{day.planned_run.emoji} Planned</span>
+                              <span className="text-[10px] text-gray-400">{day.planned_run.sent ? "⌚ on watch" : "not sent"}</span>
+                            </div>
+                            <h4 className="text-xs font-bold text-white line-clamp-1 mb-1">
+                              {day.planned_run.title || day.planned_run.label}
+                            </h4>
+                            <div className="flex items-center justify-between text-[11px] text-cyan-300/80">
+                              <span>{day.planned_run.label}</span>
+                              <span className="font-mono text-[10px]">
+                                {day.planned_run.distance_km ? `~${day.planned_run.distance_km} km` : day.planned_run.estimated_minutes ? `~${day.planned_run.estimated_minutes} min` : ""}
+                              </span>
+                            </div>
+                          </Link>
+                        )}
+
+                        {!hasActivities && !(day.planned_run && activityFilter !== "gym" && activityFilter !== "manual") && (
                           <div className="md:h-20 flex items-center justify-center text-[11px] text-gray-600 italic">
                             Rest Day
                           </div>
@@ -834,6 +856,20 @@ function DashboardContent() {
                                 </Link>
                               );
                             })}
+                            {day.planned_run && activityFilter !== "gym" && activityFilter !== "manual" && (
+                              <Link
+                                href="/runs"
+                                className="block w-full p-1 sm:p-1.5 rounded-lg text-[10px] sm:text-[11px] font-semibold truncate border border-dashed border-cyan-700/60 text-cyan-300/90 bg-cyan-950/20 hover:bg-cyan-950/50"
+                                title={`Planned: ${day.planned_run.title || day.planned_run.label}${day.planned_run.sent ? " (on watch)" : ""}`}
+                              >
+                                <div className="flex items-center justify-center sm:justify-start gap-1 truncate">
+                                  <span className="text-[9px] sm:text-[10px]">{day.planned_run.emoji}</span>
+                                  <span className="truncate hidden sm:inline">
+                                    {day.planned_run.distance_km ? `${day.planned_run.distance_km}k` : day.planned_run.label}
+                                  </span>
+                                </div>
+                              </Link>
+                            )}
                           </div>
                         </div>
                       );

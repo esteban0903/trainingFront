@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, use, Suspense } from "react";
 import Link from "next/link";
+import { RunEffortCard } from "@/components/RunEffort";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -250,6 +251,8 @@ function ActivityDetailContent({ id }: { id: string }) {
               </span>
             </div>
           </div>
+
+          {activity.effort && <RunEffortCard effort={activity.effort} />}
 
           {/* Laps */}
           <LapsList splits={activity.running.splits} />
