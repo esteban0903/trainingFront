@@ -17,10 +17,12 @@ import {
   ExerciseHistoryResponse,
   ExerciseHistoryWeek,
   BACKEND_URL,
+  assetUrl,
   fmtShortDate,
   fmtWeight,
 } from "@/lib/api";
 import WeightProgressChart, { WeightPoint } from "@/components/WeightProgressChart";
+import ExerciseMediaCard from "@/components/ExerciseMediaCard";
 
 type HistoryRow =
   | { kind: "session"; week: ExerciseHistoryWeek; prevWeight: number | null }
@@ -34,12 +36,13 @@ export default function ExerciseDetailPage({ params }: { params: Promise<{ id: s
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        setLoading(true);
+        if (!history) setLoading(true);
         const data = await fetchExerciseHistory(id);
         if (!cancelled) setHistory(data);
       } catch (err) {
@@ -52,7 +55,7 @@ export default function ExerciseDetailPage({ params }: { params: Promise<{ id: s
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   const trained = useMemo(
     () => (history?.weeks || []).filter((w) => w.status === "TRAINED"),
@@ -154,7 +157,7 @@ export default function ExerciseDetailPage({ params }: { params: Promise<{ id: s
           {history.image_url ? (
             <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl bg-white/[0.04] border border-white/10 shrink-0 p-1.5 flex items-center justify-center">
               <img
-                src={history.image_url}
+                src={assetUrl(history.image_url)}
                 alt={history.exercise_name}
                 className="max-h-full max-w-full object-contain"
                 onError={(e) => {
@@ -233,6 +236,15 @@ export default function ExerciseDetailPage({ params }: { params: Promise<{ id: s
           </ul>
         </div>
       )}
+
+      {/* Animated demo (ExerciseDB) */}
+      <ExerciseMediaCard
+        exerciseId={history.exercise_id}
+        exerciseName={history.exercise_name}
+        imageUrl={history.media?.status === "OK" ? history.image_url : null}
+        media={history.media}
+        onChanged={() => setReloadKey((k) => k + 1)}
+      />
 
       {/* Weight progress */}
       <div className="bg-[#12151D] rounded-3xl p-4 sm:p-6 border border-white/5 space-y-3">

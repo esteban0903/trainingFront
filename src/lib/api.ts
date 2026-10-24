@@ -1,6 +1,13 @@
 export const BACKEND_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api").replace(/\/api\/?$/, "");
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
+/** Images served by the backend (e.g. /api/exercises/12/media) need the backend host in front. */
+export function assetUrl(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  if (url.startsWith("/api/")) return `${BACKEND_URL}${url}`;
+  return url;
+}
+
 
 export type ActivityKind = "RUNNING" | "STRENGTH_TRAINING" | "OTHER" | "MANUAL";
 
@@ -279,6 +286,7 @@ export interface ExerciseHistoryWeek {
 }
 
 export interface ExerciseHistoryResponse {
+  media?: ExerciseMediaInfo | null;
   exercise_id: number;
   exercise_name: string;
   muscle_group: string;
@@ -874,4 +882,53 @@ export function fmtShortDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+
+// ---------------------------------------------------------------------------
+// Exercise media (ExerciseDB GIFs stored by the backend)
+// ---------------------------------------------------------------------------
+export interface ExerciseMediaInfo {
+  status: "OK" | "NOT_FOUND" | "ERROR" | "PENDING";
+  source: string;
+  external_id: string | null;
+  external_name: string | null;
+  target_muscles: string[];
+  secondary_muscles: string[];
+  equipments: string[];
+  instructions: string[];
+  locked: boolean;
+  match_score: number | null;
+  message: string | null;
+}
+
+export interface MediaCandidate {
+  external_id: string;
+  name: string;
+  gif_url: string;
+  target_muscles: string[];
+  equipments: string[];
+}
+
+export async function fetchMediaCandidates(exerciseId: number, q?: string): Promise<MediaCandidate[]> {
+  const qs = q ? `?q=${encodeURIComponent(q)}` : "";
+  const res = await fetch(`${API_BASE}/exercises/${exerciseId}/media/candidates${qs}`, { cache: "no-store" });
+  return jsonOrThrow(res, "ExerciseDB search failed");
+}
+
+export async function chooseExerciseMedia(
+  exerciseId: number,
+  externalId: string
+): Promise<{ image_url: string; media: ExerciseMediaInfo }> {
+  const res = await fetch(`${API_BASE}/exercises/${exerciseId}/media`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ external_id: externalId }),
+  });
+  return jsonOrThrow(res, "Could not save the animation");
+}
+
+export async function fillExerciseMedia(maxItems = 8): Promise<{ checked: number; found: number; remaining: number }> {
+  const res = await fetch(`${API_BASE}/media/fill?max_items=${maxItems}`, { method: "POST" });
+  return jsonOrThrow(res, "Could not download animations");
 }

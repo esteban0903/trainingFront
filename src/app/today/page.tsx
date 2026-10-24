@@ -27,6 +27,7 @@ import {
   WorkoutPushLog,
   WorkoutPushResult,
   BACKEND_URL,
+  assetUrl,
   fmtShortDate,
   fmtWeight,
   localISODate,
@@ -479,7 +480,7 @@ function Thumb({ url, name }: { url: string | null; name: string }) {
   return (
     <div className="w-11 h-11 rounded-xl bg-white/[0.04] border border-white/10 shrink-0 p-1 flex items-center justify-center">
       <img
-        src={url}
+        src={assetUrl(url)}
         alt={name}
         className="max-h-full max-w-full object-contain"
         loading="lazy"

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Dumbbell, Search, ArrowRight } from "lucide-react";
-import { fetchExercises, ExerciseListItem, BACKEND_URL } from "@/lib/api";
+import { fetchExercises, ExerciseListItem, BACKEND_URL, assetUrl } from "@/lib/api";
 
 const MUSCLE_GROUPS = [
   "All",
@@ -128,7 +128,7 @@ export default function ExercisesPage() {
                 {ex.image_url ? (
                   <div className="my-3 w-full h-36 sm:h-44 rounded-2xl bg-gradient-to-b from-white/[0.04] to-white/[0.01] border border-white/5 flex items-center justify-center p-3 relative overflow-hidden group-hover:border-orange-500/30 transition-all">
                     <img
-                      src={ex.image_url}
+                      src={assetUrl(ex.image_url)}
                       alt={ex.display_name}
                       className="max-h-full max-w-full object-contain filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)] group-hover:scale-105 transition-transform"
                       onError={(e) => {

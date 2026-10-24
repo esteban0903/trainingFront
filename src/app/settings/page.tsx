@@ -10,14 +10,42 @@ import {
   Server,
   RefreshCw,
   AlertCircle,
+  PlayCircle,
 } from "lucide-react";
-import { fetchSystemStatus, triggerGarminSync, SystemStatus } from "@/lib/api";
+import { fetchSystemStatus, triggerGarminSync, fillExerciseMedia, SystemStatus } from "@/lib/api";
 
 export default function SettingsPage() {
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [mediaMsg, setMediaMsg] = useState<string | null>(null);
+
+  /** Downloads ExerciseDB animations for every exercise that doesn't have one, in small batches. */
+  const handleFillMedia = async () => {
+    setMediaBusy(true);
+    setMediaMsg("Looking up animations…");
+    let found = 0;
+    let checked = 0;
+    try {
+      for (let i = 0; i < 12; i++) {
+        const r = await fillExerciseMedia(6);
+        found += r.found;
+        checked += r.checked;
+        setMediaMsg(`Checked ${checked} exercises · ${found} animations saved · ${r.remaining} left`);
+        if (r.remaining === 0 || r.checked === 0) break;
+      }
+      setMediaMsg(
+        `Done: ${found} new animations saved (${checked} checked). Exercises without a confident match can be fixed from their page → “Find animation”.`
+      );
+    } catch (e: any) {
+      setMediaMsg(`Error: ${e.message || e}`);
+    } finally {
+      setMediaBusy(false);
+    }
+  };
 
   const loadStatus = async () => {
     try {
@@ -221,6 +249,31 @@ export default function SettingsPage() {
             <span className="text-emerald-400 font-medium">Idempotent by Garmin Activity ID</span>
           </div>
         </div>
+      </div>
+
+      {/* Exercise animations (ExerciseDB) */}
+      <div className="bg-[#12151D] rounded-3xl p-5 sm:p-6 border border-orange-500/20 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+              <PlayCircle className="w-5 h-5 text-orange-400" />
+              Exercise animations
+            </h2>
+            <p className="text-xs text-gray-400 mt-1">
+              GIFs from ExerciseDB are downloaded once and stored in your database. New exercises get theirs
+              automatically after each sync.
+            </p>
+          </div>
+          <button
+            onClick={handleFillMedia}
+            disabled={mediaBusy}
+            className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-xs font-black disabled:opacity-60"
+          >
+            <RefreshCw className={`w-4 h-4 ${mediaBusy ? "animate-spin" : ""}`} />
+            {mediaBusy ? "Downloading…" : "Download missing animations"}
+          </button>
+        </div>
+        {mediaMsg && <p className="text-xs text-gray-300 bg-[#0A0C10] border border-white/5 rounded-xl px-3 py-2">{mediaMsg}</p>}
       </div>
     </div>
   );

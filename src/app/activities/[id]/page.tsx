@@ -23,6 +23,7 @@ import {
   RunningSplitData,
   StrengthSetData,
   BACKEND_URL,
+  assetUrl,
   fmtWeight,
 } from "@/lib/api";
 
@@ -282,7 +283,7 @@ function ActivityDetailContent({ id }: { id: string }) {
                           title="Click to view full image"
                         >
                           <img
-                            src={ex.image_url}
+                            src={assetUrl(ex.image_url)}
                             alt={ex.exercise_name}
                             className="max-h-full max-w-full object-contain filter drop-shadow"
                             onError={(e) => {
@@ -466,7 +467,7 @@ function ActivityDetailContent({ id }: { id: string }) {
 
             <div className="w-full h-64 sm:h-80 rounded-2xl bg-gradient-to-b from-white/[0.04] to-transparent border border-white/5 flex items-center justify-center p-4">
               <img
-                src={selectedImageModal.url}
+                src={assetUrl(selectedImageModal.url)}
                 alt={selectedImageModal.name}
                 className="max-h-full max-w-full object-contain filter drop-shadow-[0_12px_24px_rgba(0,0,0,0.7)]"
                 onError={(e) => {
