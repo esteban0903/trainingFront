@@ -704,6 +704,90 @@ export interface PlannedRun {
   label: string;
   emoji: string;
   hard: boolean;
+  /** present when the day has a pasted structured session */
+  session?: RunSession;
+  title?: string | null;
+  sent?: boolean;
+  sent_at?: string | null;
+  send_error?: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Pasted running sessions (text -> run plan -> Garmin workout on the watch)
+// ---------------------------------------------------------------------------
+export interface RunTarget {
+  kind: "pace" | "hr_zone" | "hr";
+  low: number | null;
+  high: number | null;
+  zone: number | null;
+}
+
+export interface RunStep {
+  type: "warmup" | "interval" | "recovery" | "rest" | "cooldown";
+  end: "time" | "distance" | "lap";
+  value: number | null;
+  note: string | null;
+  label: string;
+  targets: RunTarget[];
+}
+
+export interface RunRepeat {
+  repeat: number;
+  steps: RunNode[];
+}
+
+export type RunNode = RunStep | RunRepeat;
+
+export interface RunSession {
+  date: string | null;
+  title: string;
+  kind: RunKind;
+  steps: RunNode[];
+  distance_km: number;
+  estimated_minutes: number;
+  errors?: { line: number | null; message: string }[];
+  ok?: boolean;
+}
+
+export async function previewRunSessions(text: string): Promise<{ sessions: RunSession[]; ok: boolean }> {
+  const res = await apiFetch(`${API_BASE}/running/sessions/preview`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  return jsonOrThrow(res, "Could not read the sessions");
+}
+
+export async function saveRunSessions(text: string, send?: boolean): Promise<{ sent: boolean; sessions: PlannedRun[] }> {
+  const res = await apiFetch(`${API_BASE}/running/sessions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, send }),
+  });
+  return jsonOrThrow(res, "Could not save the sessions");
+}
+
+export async function sendRunSession(date: string): Promise<PlannedRun> {
+  const res = await apiFetch(`${API_BASE}/running/sessions/${date}/send`, { method: "POST" });
+  return jsonOrThrow(res, "Could not send to Garmin");
+}
+
+export interface AppSettings {
+  auto_send_running: boolean;
+}
+
+export async function fetchAppSettings(): Promise<AppSettings> {
+  const res = await apiFetch(`${API_BASE}/settings/app`, { cache: "no-store" });
+  return jsonOrThrow(res, "Could not load settings");
+}
+
+export async function updateAppSettings(settings: AppSettings): Promise<AppSettings> {
+  const res = await apiFetch(`${API_BASE}/settings/app`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(settings),
+  });
+  return jsonOrThrow(res, "Could not save settings");
 }
 
 export async function fetchPlannedRuns(start: string, end: string): Promise<PlannedRun[]> {

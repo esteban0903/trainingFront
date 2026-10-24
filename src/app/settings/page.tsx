@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { fetchSystemStatus, triggerGarminSync, fillExerciseMedia, SystemStatus } from "@/lib/api";
 import { OwnerAccessCard } from "@/components/OwnerAccess";
+import { AutoSendRunningToggle } from "@/components/RunSessions";
 import { useOwner } from "@/lib/owner";
 
 export default function SettingsPage() {
@@ -162,6 +163,8 @@ export default function SettingsPage() {
       )}
 
       <OwnerAccessCard />
+
+      <AutoSendRunningToggle />
 
       {/* System Status Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

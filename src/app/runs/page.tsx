@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Footprints, Loader2, Repeat, Save } from "lucide-react";
-import { fetchPlannedRuns, localISODate, RUN_KINDS, RunKind, savePlannedRuns } from "@/lib/api";
+import { fetchPlannedRuns, localISODate, PlannedRun, RUN_KINDS, RunKind, savePlannedRuns } from "@/lib/api";
+import { PlannedSessionsList, RunSessionsPaste } from "@/components/RunSessions";
 import { useOwner } from "@/lib/owner";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -29,6 +30,7 @@ export default function RunPlanPage() {
     return new Date(n.getFullYear(), n.getMonth(), 1);
   });
   const [runs, setRuns] = useState<Record<string, RunKind>>({});
+  const [plannedRows, setPlannedRows] = useState<PlannedRun[]>([]);
   const [brush, setBrush] = useState<RunKind>("easy");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -45,6 +47,7 @@ export default function RunPlanPage() {
       setLoading(true);
       setMessage(null);
       const rows = await fetchPlannedRuns(startIso, endIso);
+      setPlannedRows(rows);
       setRuns(Object.fromEntries(rows.map((r) => [r.date, r.kind])));
       setDirty(false);
     } catch (e) {
@@ -101,6 +104,7 @@ export default function RunPlanPage() {
         .filter(([d]) => d >= startIso && d <= endIso)
         .map(([date, kind]) => ({ date, kind }));
       const rows = await savePlannedRuns(startIso, endIso, payload);
+      setPlannedRows(rows);
       setRuns(Object.fromEntries(rows.map((r) => [r.date, r.kind])));
       setDirty(false);
       setMessage("Saved. Gym suggestions now take these runs into account.");
@@ -136,6 +140,8 @@ export default function RunPlanPage() {
           </Link>
         </p>
       </div>
+
+      {owner && <RunSessionsPaste onSaved={load} />}
 
       {/* Brush */}
       {owner && <div className="bg-[#12151D] rounded-3xl border border-white/5 p-3 sm:p-4">
@@ -234,6 +240,8 @@ export default function RunPlanPage() {
         {dirty && <span className="text-[11px] text-yellow-300">Unsaved changes</span>}
       </div>}
       {message && <p className="text-[11px] text-gray-300">{message}</p>}
+
+      <PlannedSessionsList runs={plannedRows} owner={owner} onChanged={load} />
     </div>
   );
 }
