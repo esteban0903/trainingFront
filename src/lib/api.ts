@@ -15,7 +15,7 @@ async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> 
   }
   const res = await fetch(url, { ...init, headers });
   if (res.status === 401 && method !== "GET") {
-    throw new Error("Read-only: only the owner can make changes. Sign in under Settings → Owner access.");
+    throw new Error("Read-only: only the owner's linked devices can make changes.");
   }
   return res;
 }
