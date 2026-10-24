@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, ClipboardPaste, Eye, Loader2, Send, Watch } from "lucide-react";
+import { AlertCircle, CheckCircle2, ClipboardPaste, Eye, Loader2, Send, Trash2, Watch } from "lucide-react";
 import {
   fetchAppSettings,
   PlannedRun,
@@ -11,6 +11,7 @@ import {
   saveRunSessions,
   sendRunSession,
   updateAppSettings,
+  deleteRunSession,
 } from "@/lib/api";
 
 const EXAMPLE = `Martes 28/10 · Series
@@ -233,9 +234,25 @@ export function RunSessionsPaste({ onSaved }: { onSaved: () => void }) {
 /** The month's pasted sessions; the owner can (re)send each one. */
 export function PlannedSessionsList({ runs, owner, onChanged }: { runs: PlannedRun[]; owner: boolean; onChanged: () => void }) {
   const [sending, setSending] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const withSession = runs.filter((r) => r.session);
   if (!withSession.length) return null;
+
+  const remove = async (r: PlannedRun) => {
+    const where = r.sent ? " from the app and from your watch" : "";
+    if (!window.confirm(`Delete "${r.title || "this run"}" (${fmtDay(r.date)})${where}?`)) return;
+    try {
+      setDeleting(r.date);
+      setError(null);
+      await deleteRunSession(r.date);
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not delete");
+    } finally {
+      setDeleting(null);
+    }
+  };
 
   const send = async (date: string) => {
     try {
@@ -277,6 +294,15 @@ export function PlannedSessionsList({ runs, owner, onChanged }: { runs: PlannedR
                 >
                   {sending === r.date ? <Loader2 className="w-3 h-3 animate-spin" /> : <Watch className="w-3 h-3" />}
                   {r.sent ? "Send again" : "Send"}
+                </button>
+                <button
+                  onClick={() => remove(r)}
+                  disabled={deleting === r.date}
+                  aria-label="Delete session"
+                  title="Delete (also from your watch)"
+                  className="inline-flex items-center rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 px-2 py-1"
+                >
+                  {deleting === r.date ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
                 </button>
               </div>
             ) : null

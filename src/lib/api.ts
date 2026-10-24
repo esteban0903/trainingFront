@@ -772,6 +772,11 @@ export async function sendRunSession(date: string): Promise<PlannedRun> {
   return jsonOrThrow(res, "Could not send to Garmin");
 }
 
+export async function deleteRunSession(date: string): Promise<{ deleted: string }> {
+  const res = await apiFetch(`${API_BASE}/running/sessions/${date}`, { method: "DELETE" });
+  return jsonOrThrow(res, "Could not delete the session");
+}
+
 export interface AppSettings {
   auto_send_running: boolean;
 }

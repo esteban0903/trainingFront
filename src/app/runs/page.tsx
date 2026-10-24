@@ -97,6 +97,14 @@ export default function RunPlanPage() {
   };
 
   const save = async () => {
+    const onWatch = plannedRows.filter((r) => r.sent && !runs[r.date]);
+    if (
+      onWatch.length &&
+      !window.confirm(
+        `${onWatch.map((r) => r.title || r.date).join(", ")} ${onWatch.length === 1 ? "is" : "are"} on your watch and will be deleted from it too. Continue?`
+      )
+    )
+      return;
     try {
       setSaving(true);
       setMessage(null);
