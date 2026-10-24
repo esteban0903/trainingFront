@@ -32,6 +32,7 @@ import {
   fmtWeight,
   localISODate,
 } from "@/lib/api";
+import { useOwner } from "@/lib/owner";
 
 function TodayContent() {
   const searchParams = useSearchParams();
@@ -413,6 +414,7 @@ function GarminPush({ split, label, forTomorrow }: { split: string; label: strin
   const [result, setResult] = useState<WorkoutPushResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [last, setLast] = useState<WorkoutPushLog | null>(null);
+  const { owner } = useOwner();
 
   useEffect(() => {
     fetchWorkoutPushes(1)
@@ -431,6 +433,8 @@ function GarminPush({ split, label, forTomorrow }: { split: string; label: strin
       setSending(false);
     }
   };
+
+  if (!owner) return null;
 
   return (
     <div className="rounded-2xl border border-white/10 bg-[#12151D] px-4 py-3 flex flex-col gap-2">

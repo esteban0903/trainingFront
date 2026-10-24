@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Camera, Clock, Loader2, Pencil, Trash2, X, CalendarDays } from "lucide-react";
+import { useOwner } from "@/lib/owner";
 import {
   MANUAL_CATEGORIES,
   ManualCategory,
@@ -33,6 +34,7 @@ interface Props {
 
 export default function ManualSessionModal({ open, sessionId, defaultDate, onClose, onChanged }: Props) {
   const [mode, setMode] = useState<"view" | "edit">("edit");
+  const { owner } = useOwner();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -218,7 +220,7 @@ export default function ManualSessionModal({ open, sessionId, defaultDate, onClo
                   className="w-full rounded-2xl border border-white/10 object-contain max-h-[60vh] bg-black/40"
                 />
               )}
-              <div className="flex gap-2 pt-1">
+              {owner && <div className="flex gap-2 pt-1">
                 <button
                   onClick={() => setMode("edit")}
                   className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-violet-500 text-black text-sm font-black active:scale-[0.98]"
@@ -232,7 +234,7 @@ export default function ManualSessionModal({ open, sessionId, defaultDate, onClo
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
-              </div>
+              </div>}
             </>
           )}
 

@@ -32,6 +32,7 @@ import {
   TodayPlanResponse,
 } from "@/lib/api";
 import ManualSessionModal from "@/components/ManualSessionModal";
+import { useOwner } from "@/lib/owner";
 
 const SPLIT_EMOJI: Record<string, string> = {
   chest: "🏋️",
@@ -90,6 +91,7 @@ function DashboardContent() {
   }, []);
 
   const openManual = (id?: number | null, date?: string) => setManualModal({ open: true, id: id ?? null, date });
+  const { owner } = useOwner();
 
   const handleQuickSync = async () => {
     try {
@@ -264,13 +266,15 @@ function DashboardContent() {
           </div>
 
           {/* Add a manual training (therapy / strengthening / mobility) */}
-          <button
-            onClick={() => openManual(null, localISODate())}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-violet-500 hover:bg-violet-400 text-black text-xs font-black shadow-lg shadow-violet-500/20 active:scale-95 transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add training</span>
-          </button>
+          {owner && (
+            <button
+              onClick={() => openManual(null, localISODate())}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-violet-500 hover:bg-violet-400 text-black text-xs font-black shadow-lg shadow-violet-500/20 active:scale-95 transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add training</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -344,7 +348,7 @@ function DashboardContent() {
           </div>
 
           {/* Quick Sync Button */}
-          <button
+          {owner && <button
             onClick={handleQuickSync}
             disabled={syncing}
             className="flex items-center gap-1.5 bg-[#0A0C10] hover:bg-cyan-500/10 px-2.5 py-1.5 rounded-xl border border-white/10 hover:border-cyan-500/40 text-xs font-bold text-gray-300 hover:text-cyan-300 transition-all active:scale-95 disabled:opacity-50"
@@ -352,7 +356,7 @@ function DashboardContent() {
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin text-cyan-400" : "text-gray-400"}`} />
             <span className="hidden sm:inline">{syncing ? "Syncing..." : "Sync"}</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -589,15 +593,17 @@ function DashboardContent() {
                           {day.day_name.slice(0, 3)}
                         </span>
                         <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openManual(null, day.date)}
-                            className="w-6 h-6 rounded-lg flex items-center justify-center text-gray-600 hover:text-violet-300 hover:bg-violet-500/10 transition-colors"
-                            title="Add therapy / other training on this day"
-                            aria-label="Add training on this day"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
+                          {owner && (
+                            <button
+                              type="button"
+                              onClick={() => openManual(null, day.date)}
+                              className="w-6 h-6 rounded-lg flex items-center justify-center text-gray-600 hover:text-violet-300 hover:bg-violet-500/10 transition-colors"
+                              title="Add therapy / other training on this day"
+                              aria-label="Add training on this day"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           <span
                             className={`w-7 h-7 flex items-center justify-center rounded-full text-xs font-black ${
                               day.is_today

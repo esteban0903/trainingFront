@@ -1,5 +1,24 @@
+import { getOwnerToken } from "./owner";
 export const BACKEND_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api").replace(/\/api\/?$/, "");
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
+
+/**
+ * fetch + the owner's key on requests that change data (the backend rejects them without it).
+ * GETs go without it so they stay simple (no CORS preflight).
+ */
+async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const method = (init.method || "GET").toUpperCase();
+  const headers = new Headers(init.headers || {});
+  if (method !== "GET") {
+    const token = getOwnerToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+  }
+  const res = await fetch(url, { ...init, headers });
+  if (res.status === 401 && method !== "GET") {
+    throw new Error("Read-only: only the owner can make changes. Sign in under Settings → Owner access.");
+  }
+  return res;
+}
 
 /** Images served by the backend (e.g. /api/exercises/12/media) need the backend host in front. */
 export function assetUrl(url: string | null | undefined): string | undefined {
@@ -303,7 +322,7 @@ export interface ExerciseHistoryResponse {
 }
 
 export async function fetchSystemStatus(): Promise<SystemStatus> {
-  const res = await fetch(`${API_BASE}/status`, { cache: "no-store" });
+  const res = await apiFetch(`${API_BASE}/status`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to fetch system status");
   return res.json();
 }
@@ -313,7 +332,7 @@ export async function fetchWeekCalendar(dateStr?: string, activityType?: string)
   if (dateStr) params.append("date", dateStr);
   if (activityType && activityType !== "all") params.append("activity_type", activityType);
   const qs = params.toString() ? `?${params.toString()}` : "";
-  const res = await fetch(`${API_BASE}/calendar/week${qs}`, { cache: "no-store" });
+  const res = await apiFetch(`${API_BASE}/calendar/week${qs}`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to fetch week calendar");
   const data = await res.json();
   if (!data || !Array.isArray(data.days)) {
@@ -327,7 +346,7 @@ export async function fetchMonthCalendar(dateStr?: string, activityType?: string
   if (dateStr) params.append("date", dateStr);
   if (activityType && activityType !== "all") params.append("activity_type", activityType);
   const qs = params.toString() ? `?${params.toString()}` : "";
-  const res = await fetch(`${API_BASE}/calendar/month${qs}`, { cache: "no-store" });
+  const res = await apiFetch(`${API_BASE}/calendar/month${qs}`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to fetch month calendar");
   const data = await res.json();
   if (!data || !Array.isArray(data.weeks)) {
@@ -337,7 +356,7 @@ export async function fetchMonthCalendar(dateStr?: string, activityType?: string
 }
 
 export async function fetchActivityDetail(id: number | string): Promise<ActivityDetailResponse> {
-  const res = await fetch(`${API_BASE}/activities/${id}`, { cache: "no-store" });
+  const res = await apiFetch(`${API_BASE}/activities/${id}`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to fetch activity detail");
   return res.json();
 }
@@ -348,7 +367,7 @@ export async function fetchExercises(muscleGroup?: string, search?: string): Pro
     params.append("muscle_group", muscleGroup);
   }
   if (search) params.append("search", search);
-  const res = await fetch(`${API_BASE}/exercises?${params.toString()}`, { cache: "no-store" });
+  const res = await apiFetch(`${API_BASE}/exercises?${params.toString()}`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to fetch exercises");
   return res.json();
 }
@@ -359,7 +378,7 @@ export async function updateExerciseMetadata(
   notes?: string,
   imageUrl?: string | null
 ): Promise<any> {
-  const res = await fetch(`${API_BASE}/exercises/${exerciseId}/metadata`, {
+  const res = await apiFetch(`${API_BASE}/exercises/${exerciseId}/metadata`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ muscle_group: muscleGroup, notes, image_url: imageUrl }),
@@ -369,19 +388,19 @@ export async function updateExerciseMetadata(
 }
 
 export async function fetchExerciseHistory(exerciseId: number | string): Promise<ExerciseHistoryResponse> {
-  const res = await fetch(`${API_BASE}/exercises/${exerciseId}/history`, { cache: "no-store" });
+  const res = await apiFetch(`${API_BASE}/exercises/${exerciseId}/history`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to fetch exercise history");
   return res.json();
 }
 
 export async function fetchNextWeekRecommendations(): Promise<RecommendationItem[]> {
-  const res = await fetch(`${API_BASE}/recommendations/next-week`, { cache: "no-store" });
+  const res = await apiFetch(`${API_BASE}/recommendations/next-week`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to fetch recommendations");
   return res.json();
 }
 
 export async function triggerGarminSync(startDate?: string): Promise<any> {
-  const res = await fetch(`${API_BASE}/sync`, {
+  const res = await apiFetch(`${API_BASE}/sync`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ start_date: startDate }),
@@ -482,7 +501,7 @@ export interface RunningAnalyticsResponse {
 }
 
 export async function fetchRunningAnalytics(): Promise<RunningAnalyticsResponse> {
-  const res = await fetch(`${API_BASE}/running/analytics`, { cache: "no-store" });
+  const res = await apiFetch(`${API_BASE}/running/analytics`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to fetch running analytics");
   return res.json();
 }
@@ -501,7 +520,7 @@ export async function updateSetWarmup(setId: number, isWarmup: boolean): Promise
   total_active_sets: number;
   total_volume_lb: number;
 }> {
-  const res = await fetch(`${API_BASE}/sets/${setId}`, {
+  const res = await apiFetch(`${API_BASE}/sets/${setId}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ is_warmup: isWarmup }),
@@ -670,7 +689,7 @@ export async function fetchTodayPlan(split?: string, dateStr?: string): Promise<
   const params = new URLSearchParams();
   params.append("date", dateStr || localISODate());
   if (split) params.append("split", split);
-  const res = await fetch(`${API_BASE}/plan/today?${params.toString()}`, { cache: "no-store" });
+  const res = await apiFetch(`${API_BASE}/plan/today?${params.toString()}`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to fetch today's plan");
   return res.json();
 }
@@ -688,7 +707,7 @@ export interface PlannedRun {
 }
 
 export async function fetchPlannedRuns(start: string, end: string): Promise<PlannedRun[]> {
-  const res = await fetch(`${API_BASE}/running/planned?start=${start}&end=${end}`, { cache: "no-store" });
+  const res = await apiFetch(`${API_BASE}/running/planned?start=${start}&end=${end}`, { cache: "no-store" });
   return jsonOrThrow(res, "Failed to load planned runs");
 }
 
@@ -697,7 +716,7 @@ export async function savePlannedRuns(
   end: string,
   runs: { date: string; kind: RunKind; note?: string | null }[]
 ): Promise<PlannedRun[]> {
-  const res = await fetch(`${API_BASE}/running/planned`, {
+  const res = await apiFetch(`${API_BASE}/running/planned`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ start, end, runs }),
@@ -747,7 +766,7 @@ export interface WorkoutPushLog {
 }
 
 export async function pushWorkoutToGarmin(input: { date?: string; split?: string; dry_run?: boolean }): Promise<WorkoutPushResult> {
-  const res = await fetch(`${API_BASE}/garmin/workouts/push`, {
+  const res = await apiFetch(`${API_BASE}/garmin/workouts/push`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -756,12 +775,12 @@ export async function pushWorkoutToGarmin(input: { date?: string; split?: string
 }
 
 export async function fetchWorkoutPushes(limit = 5): Promise<WorkoutPushLog[]> {
-  const res = await fetch(`${API_BASE}/garmin/workouts/pushes?limit=${limit}`, { cache: "no-store" });
+  const res = await apiFetch(`${API_BASE}/garmin/workouts/pushes?limit=${limit}`, { cache: "no-store" });
   return jsonOrThrow(res, "Failed to load Garmin pushes");
 }
 
 export async function restoreWorkoutPush(id: number): Promise<{ status: string; workout_name: string | null }> {
-  const res = await fetch(`${API_BASE}/garmin/workouts/pushes/${id}/restore`, { method: "POST" });
+  const res = await apiFetch(`${API_BASE}/garmin/workouts/pushes/${id}/restore`, { method: "POST" });
   return jsonOrThrow(res, "Failed to restore the workout");
 }
 
@@ -816,12 +835,12 @@ async function jsonOrThrow(res: Response, fallback: string) {
 }
 
 export async function fetchManualSession(id: number | string): Promise<ManualSession> {
-  const res = await fetch(`${API_BASE}/manual-sessions/${id}`, { cache: "no-store" });
+  const res = await apiFetch(`${API_BASE}/manual-sessions/${id}`, { cache: "no-store" });
   return jsonOrThrow(res, "Failed to load session");
 }
 
 export async function createManualSession(input: ManualSessionInput): Promise<ManualSession> {
-  const res = await fetch(`${API_BASE}/manual-sessions`, {
+  const res = await apiFetch(`${API_BASE}/manual-sessions`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -830,7 +849,7 @@ export async function createManualSession(input: ManualSessionInput): Promise<Ma
 }
 
 export async function updateManualSession(id: number, input: ManualSessionInput): Promise<ManualSession> {
-  const res = await fetch(`${API_BASE}/manual-sessions/${id}`, {
+  const res = await apiFetch(`${API_BASE}/manual-sessions/${id}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -839,7 +858,7 @@ export async function updateManualSession(id: number, input: ManualSessionInput)
 }
 
 export async function deleteManualSession(id: number): Promise<void> {
-  const res = await fetch(`${API_BASE}/manual-sessions/${id}`, { method: "DELETE" });
+  const res = await apiFetch(`${API_BASE}/manual-sessions/${id}`, { method: "DELETE" });
   await jsonOrThrow(res, "Failed to delete session");
 }
 
@@ -913,7 +932,7 @@ export interface MediaCandidate {
 
 export async function fetchMediaCandidates(exerciseId: number, q?: string): Promise<MediaCandidate[]> {
   const qs = q ? `?q=${encodeURIComponent(q)}` : "";
-  const res = await fetch(`${API_BASE}/exercises/${exerciseId}/media/candidates${qs}`, { cache: "no-store" });
+  const res = await apiFetch(`${API_BASE}/exercises/${exerciseId}/media/candidates${qs}`, { cache: "no-store" });
   return jsonOrThrow(res, "Search failed");
 }
 
@@ -922,7 +941,7 @@ export async function chooseExerciseMedia(
   externalId: string,
   source: MediaCandidate["source"] = "exercisedb"
 ): Promise<{ image_url: string; media: ExerciseMediaInfo }> {
-  const res = await fetch(`${API_BASE}/exercises/${exerciseId}/media`, {
+  const res = await apiFetch(`${API_BASE}/exercises/${exerciseId}/media`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ external_id: externalId, source }),
@@ -946,6 +965,6 @@ export interface MediaFillResult {
 }
 
 export async function fillExerciseMedia(maxItems = 6): Promise<MediaFillResult> {
-  const res = await fetch(`${API_BASE}/media/fill?max_items=${maxItems}`, { method: "POST" });
+  const res = await apiFetch(`${API_BASE}/media/fill?max_items=${maxItems}`, { method: "POST" });
   return jsonOrThrow(res, "Could not download animations");
 }
