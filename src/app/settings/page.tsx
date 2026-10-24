@@ -13,6 +13,8 @@ import {
   PlayCircle,
 } from "lucide-react";
 import { fetchSystemStatus, triggerGarminSync, fillExerciseMedia, SystemStatus } from "@/lib/api";
+import { OwnerAccessCard } from "@/components/OwnerAccess";
+import { useOwner } from "@/lib/owner";
 
 export default function SettingsPage() {
   const [status, setStatus] = useState<SystemStatus | null>(null);
@@ -22,6 +24,7 @@ export default function SettingsPage() {
 
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaMsg, setMediaMsg] = useState<string | null>(null);
+  const { owner } = useOwner();
 
   /**
    * Downloads animations for every exercise that doesn't have one, in small batches.
@@ -137,6 +140,8 @@ export default function SettingsPage() {
         </div>
       )}
 
+      <OwnerAccessCard />
+
       {/* System Status Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Total Activities */}
@@ -200,14 +205,14 @@ export default function SettingsPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button
+            {owner && <button
               onClick={handleSyncNow}
               disabled={syncing}
               className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black text-xs font-bold transition-all shadow-md shadow-cyan-500/20 active:scale-95 disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} />
               <span>{syncing ? "Syncing with Garmin..." : "Sync Now"}</span>
-            </button>
+            </button>}
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>Active</span>
@@ -275,14 +280,14 @@ export default function SettingsPage() {
               stored in your database. New exercises get theirs automatically after each sync.
             </p>
           </div>
-          <button
+          {owner && <button
             onClick={handleFillMedia}
             disabled={mediaBusy}
             className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-xs font-black disabled:opacity-60"
           >
             <RefreshCw className={`w-4 h-4 ${mediaBusy ? "animate-spin" : ""}`} />
             {mediaBusy ? "Downloading…" : "Download missing animations"}
-          </button>
+          </button>}
         </div>
         {mediaMsg && <p className="text-xs text-gray-300 bg-[#0A0C10] border border-white/5 rounded-xl px-3 py-2">{mediaMsg}</p>}
       </div>

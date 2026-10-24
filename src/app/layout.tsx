@@ -1,6 +1,7 @@
 import "./globals.css";
 import Link from "next/link";
 import { Activity, Dumbbell, Footprints, Settings, Sparkles } from "lucide-react";
+import { OwnerPairing } from "@/components/OwnerAccess";
 
 export const metadata = {
   title: "Garmin Training Analytics | Running & Gym",
@@ -15,6 +16,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className="min-h-screen bg-[#0A0C10] text-gray-100 flex flex-col">
+        <OwnerPairing />
         {/* Navigation Bar */}
         <header className="sticky top-0 z-50 border-b border-white/10 bg-[#0E1118]/80 backdrop-blur-md">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">

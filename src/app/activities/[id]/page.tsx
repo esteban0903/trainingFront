@@ -26,6 +26,7 @@ import {
   assetUrl,
   fmtWeight,
 } from "@/lib/api";
+import { useOwner } from "@/lib/owner";
 
 
 function ActivityDetailContent({ id }: { id: string }) {
@@ -86,6 +87,8 @@ function ActivityDetailContent({ id }: { id: string }) {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const { owner } = useOwner();
 
   const toggleWarmup = async (set: StrengthSetData) => {
     if (!set.id) return;
@@ -414,7 +417,12 @@ function ActivityDetailContent({ id }: { id: string }) {
                                 rest {rest}
                               </span>
                             )}
-                            {st.id && (
+                            {!owner && warm && (
+                              <span className="text-[10px] font-bold px-2 py-1 rounded-lg border border-amber-500/40 text-amber-300 bg-amber-500/10">
+                                Warm-up
+                              </span>
+                            )}
+                            {st.id && owner && (
                               <button
                                 type="button"
                                 onClick={() => toggleWarmup(st)}

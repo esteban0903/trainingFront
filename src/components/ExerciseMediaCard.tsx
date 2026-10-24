@@ -9,6 +9,7 @@ import {
   ExerciseMediaInfo,
   MediaCandidate,
 } from "@/lib/api";
+import { useOwner } from "@/lib/owner";
 
 /**
  * Animated demo stored by our backend (ExerciseDB GIF, or free-exercise-db photos animated)
@@ -29,6 +30,7 @@ export default function ExerciseMediaCard({
 }) {
   const [showSteps, setShowSteps] = useState(false);
   const [picking, setPicking] = useState(false);
+  const { owner } = useOwner();
   const hasGif = media?.status === "OK" && !!imageUrl;
   const steps = (media?.instructions || []).map((s) => s.replace(/^Step:\s*\d+\s*/i, ""));
 
@@ -39,13 +41,13 @@ export default function ExerciseMediaCard({
           <PlayCircle className="w-4 h-4 text-orange-400" />
           How to do it
         </h3>
-        <button
+        {owner && <button
           onClick={() => setPicking(true)}
           className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-gray-300 hover:text-white"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           {hasGif ? "Change" : "Find animation"}
-        </button>
+        </button>}
       </div>
 
       {hasGif ? (
@@ -87,8 +89,12 @@ export default function ExerciseMediaCard({
       ) : (
         <p className="text-xs text-gray-400">
           {media?.status === "NOT_FOUND"
-            ? "No confident match was found automatically. Tap “Find animation” to pick the right one."
-            : "No animation yet. It is downloaded automatically after the next sync, or tap “Find animation”."}
+            ? owner
+              ? "No confident match was found automatically. Tap “Find animation” to pick the right one."
+              : "No animation for this exercise yet."
+            : owner
+            ? "No animation yet. It is downloaded automatically after the next sync, or tap “Find animation”."
+            : "No animation for this exercise yet."}
         </p>
       )}
 

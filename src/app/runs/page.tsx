@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Footprints, Loader2, Repeat, Save } from "lucide-react";
 import { fetchPlannedRuns, localISODate, RUN_KINDS, RunKind, savePlannedRuns } from "@/lib/api";
+import { useOwner } from "@/lib/owner";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -33,6 +34,7 @@ export default function RunPlanPage() {
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const { owner } = useOwner();
 
   const { first, last, gridStart, gridEnd } = useMemo(() => monthBounds(month), [month]);
   const startIso = localISODate(first);
@@ -136,7 +138,7 @@ export default function RunPlanPage() {
       </div>
 
       {/* Brush */}
-      <div className="bg-[#12151D] rounded-3xl border border-white/5 p-3 sm:p-4">
+      {owner && <div className="bg-[#12151D] rounded-3xl border border-white/5 p-3 sm:p-4">
         <span className="text-[11px] font-bold text-gray-400 block mb-2 px-1">Pick a run type, then tap the days</span>
         <div className="flex flex-wrap gap-1.5">
           {RUN_KINDS.map((k) => (
@@ -152,7 +154,7 @@ export default function RunPlanPage() {
           ))}
         </div>
         <p className="text-[10px] text-gray-500 mt-2 px-1">Tap a day with the same type again to clear it.</p>
-      </div>
+      </div>}
 
       {/* Month */}
       <div className="bg-[#12151D] rounded-3xl border border-white/5 p-3 sm:p-4">
@@ -191,7 +193,7 @@ export default function RunPlanPage() {
             return (
               <button
                 key={iso}
-                disabled={!inMonth || past}
+                disabled={!inMonth || past || !owner}
                 onClick={() => toggle(iso)}
                 aria-label={`${iso}${meta ? ` · ${meta.label}` : ""}`}
                 className={`aspect-square rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 ${
@@ -214,7 +216,7 @@ export default function RunPlanPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      {owner && <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={repeatWeek}
           className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold px-3 py-2"
@@ -230,7 +232,7 @@ export default function RunPlanPage() {
           Save plan
         </button>
         {dirty && <span className="text-[11px] text-yellow-300">Unsaved changes</span>}
-      </div>
+      </div>}
       {message && <p className="text-[11px] text-gray-300">{message}</p>}
     </div>
   );
