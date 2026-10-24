@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Settings as SettingsIcon,
   ShieldCheck,
@@ -24,7 +25,18 @@ export default function SettingsPage() {
 
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaMsg, setMediaMsg] = useState<string | null>(null);
-  const { owner } = useOwner();
+  const { owner, loading: ownerLoading, protected: isProtected } = useOwner();
+  const router = useRouter();
+  // a pairing link may land here (#pair=...): never bounce it away before it finishes
+  const arrivedWithPairing = useRef<boolean | null>(null);
+  if (arrivedWithPairing.current === null && typeof window !== "undefined") {
+    arrivedWithPairing.current = window.location.hash.includes("pair=");
+  }
+
+  // Settings is for the owner only: visitors go back home
+  useEffect(() => {
+    if (!ownerLoading && isProtected && !owner && !arrivedWithPairing.current) router.replace("/");
+  }, [ownerLoading, isProtected, owner, router]);
 
   /**
    * Downloads animations for every exercise that doesn't have one, in small batches.
@@ -98,6 +110,15 @@ export default function SettingsPage() {
       setSyncing(false);
     }
   };
+
+  // visitors never see the settings (they are redirected); a pairing link sees its result here
+  if (ownerLoading || (isProtected && !owner)) {
+    return (
+      <div className="max-w-4xl">
+        <OwnerAccessCard />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 animate-fadeIn max-w-4xl">

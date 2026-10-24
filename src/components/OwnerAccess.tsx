@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, KeyRound, Loader2, LogOut, ShieldAlert, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { Check, Copy, KeyRound, Loader2, LogOut, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { checkOwner, getOwnerToken, setOwnerToken, useOwner } from "@/lib/owner";
 
 /** Settings card: shows whether this device can edit; linked devices can copy the pairing link for another one. */
@@ -12,7 +13,7 @@ export function OwnerAccessCard() {
   const copyPairingLink = async () => {
     const token = getOwnerToken();
     if (!token) return;
-    const url = `${window.location.origin}/settings#pair=${encodeURIComponent(token)}`;
+    const url = `${window.location.origin}/#pair=${encodeURIComponent(token)}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -99,6 +100,73 @@ export function OwnerPairing() {
   return (
     <div className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-xl bg-[#12151D] border border-cyan-500/40 text-xs font-bold text-cyan-200 shadow-xl">
       {msg}
+    </div>
+  );
+}
+
+/** Renders its children only on linked devices (or when protection is off). */
+export function OwnerOnly({ children }: { children: React.ReactNode }) {
+  const { owner } = useOwner();
+  return owner ? <>{children}</> : null;
+}
+
+const WELCOME_HIDDEN_KEY = "visitor_welcome_hidden";
+
+/** Shown on the home page to visitors only: what this app is and where to look. */
+export function VisitorWelcome() {
+  const { loading, protected: isProtected, owner } = useOwner();
+  const [hidden, setHidden] = useState(true);
+
+  useEffect(() => {
+    try {
+      setHidden(window.sessionStorage.getItem(WELCOME_HIDDEN_KEY) === "1");
+    } catch {
+      setHidden(false);
+    }
+  }, []);
+
+  if (loading || !isProtected || owner || hidden) return null;
+
+  const close = () => {
+    setHidden(true);
+    try {
+      window.sessionStorage.setItem(WELCOME_HIDDEN_KEY, "1");
+    } catch {}
+  };
+
+  const links = [
+    { href: "/today", label: "✨ Today's plan" },
+    { href: "/exercises", label: "🏋️ Exercises & progress" },
+    { href: "/running", label: "🏃 Running" },
+  ];
+
+  return (
+    <div className="relative overflow-hidden rounded-3xl border border-cyan-500/30 bg-gradient-to-br from-cyan-950/60 via-[#12151D] to-[#12151D] p-5 sm:p-6">
+      <button
+        onClick={close}
+        className="absolute top-3 right-3 p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/10"
+        aria-label="Close welcome message"
+      >
+        <X className="w-4 h-4" />
+      </button>
+      <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Welcome 👋</span>
+      <h1 className="mt-1 text-2xl sm:text-3xl font-black tracking-tight text-white">Esteban Training</h1>
+      <p className="mt-2 max-w-2xl text-sm text-gray-300 leading-relaxed">
+        This is Esteban&apos;s training log, synced automatically from his Garmin watch. Here you&apos;ll find every gym
+        day and run, the loads and reps of each exercise, how they&apos;ve progressed over time and what&apos;s coming
+        next.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {links.map((l) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-gray-200 hover:border-cyan-400/50 hover:text-white"
+          >
+            {l.label}
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

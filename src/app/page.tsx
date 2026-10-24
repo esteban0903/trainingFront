@@ -33,6 +33,7 @@ import {
 } from "@/lib/api";
 import ManualSessionModal from "@/components/ManualSessionModal";
 import { useOwner } from "@/lib/owner";
+import { VisitorWelcome } from "@/components/OwnerAccess";
 
 const SPLIT_EMOJI: Record<string, string> = {
   chest: "🏋️",
@@ -175,6 +176,8 @@ function DashboardContent() {
 
   return (
     <div className="space-y-6 sm:space-y-8 animate-fadeIn">
+      <VisitorWelcome />
+
       {/* Header & Controls Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>

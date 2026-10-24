@@ -1,7 +1,7 @@
 import "./globals.css";
 import Link from "next/link";
 import { Activity, Dumbbell, Footprints, Settings, Sparkles } from "lucide-react";
-import { OwnerPairing } from "@/components/OwnerAccess";
+import { OwnerOnly, OwnerPairing } from "@/components/OwnerAccess";
 
 export const metadata = {
   title: "Garmin Training Analytics | Running & Gym",
@@ -65,25 +65,25 @@ export default function RootLayout({
                 <Footprints className="w-4 h-4 text-emerald-400" />
                 <span>Running</span>
               </Link>
-              <Link
+              <OwnerOnly><Link
                 href="/settings"
                 className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
               >
                 <Settings className="w-4 h-4 text-gray-400" />
                 <span>Settings</span>
-              </Link>
+              </Link></OwnerOnly>
             </nav>
 
             {/* Settings Quick Icon */}
             <div className="flex items-center gap-3">
-              <Link
+              <OwnerOnly><Link
                 href="/settings"
                 className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/10 text-gray-200 border border-white/10 transition-colors"
                 title="Settings"
               >
                 <Settings className="w-3.5 h-3.5 text-cyan-400" />
                 <span className="hidden sm:inline">Settings</span>
-              </Link>
+              </Link></OwnerOnly>
             </div>
           </div>
         </header>
@@ -123,13 +123,13 @@ export default function RootLayout({
             <Footprints className="w-5 h-5 text-emerald-400" />
             <span className="text-[10px] font-semibold">Running</span>
           </Link>
-          <Link
+          <OwnerOnly><Link
             href="/settings"
             className="flex flex-col items-center gap-1 py-1 px-2 rounded-xl text-gray-300 hover:text-blue-400 transition-colors"
           >
             <Settings className="w-5 h-5 text-gray-400" />
             <span className="text-[10px] font-semibold">Settings</span>
-          </Link>
+          </Link></OwnerOnly>
         </nav>
 
         {/* Footer */}
