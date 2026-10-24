@@ -886,7 +886,7 @@ export function fmtShortDate(iso: string | null | undefined): string {
 
 
 // ---------------------------------------------------------------------------
-// Exercise media (ExerciseDB GIFs stored by the backend)
+// Exercise media (ExerciseDB GIFs / free-exercise-db photos stored by the backend)
 // ---------------------------------------------------------------------------
 export interface ExerciseMediaInfo {
   status: "OK" | "NOT_FOUND" | "ERROR" | "PENDING";
@@ -903,6 +903,7 @@ export interface ExerciseMediaInfo {
 }
 
 export interface MediaCandidate {
+  source: "exercisedb" | "freedb";
   external_id: string;
   name: string;
   gif_url: string;
@@ -913,22 +914,38 @@ export interface MediaCandidate {
 export async function fetchMediaCandidates(exerciseId: number, q?: string): Promise<MediaCandidate[]> {
   const qs = q ? `?q=${encodeURIComponent(q)}` : "";
   const res = await fetch(`${API_BASE}/exercises/${exerciseId}/media/candidates${qs}`, { cache: "no-store" });
-  return jsonOrThrow(res, "ExerciseDB search failed");
+  return jsonOrThrow(res, "Search failed");
 }
 
 export async function chooseExerciseMedia(
   exerciseId: number,
-  externalId: string
+  externalId: string,
+  source: MediaCandidate["source"] = "exercisedb"
 ): Promise<{ image_url: string; media: ExerciseMediaInfo }> {
   const res = await fetch(`${API_BASE}/exercises/${exerciseId}/media`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ external_id: externalId }),
+    body: JSON.stringify({ external_id: externalId, source }),
   });
   return jsonOrThrow(res, "Could not save the animation");
 }
 
-export async function fillExerciseMedia(maxItems = 8): Promise<{ checked: number; found: number; remaining: number }> {
+export interface MediaCatalogStatus {
+  ready: boolean;
+  exercisedb: { rows: number; complete: boolean };
+  freedb: { rows: number; complete: boolean };
+  errors?: string[];
+}
+
+export interface MediaFillResult {
+  checked: number;
+  found: number;
+  remaining: number;
+  more: boolean;
+  catalog: MediaCatalogStatus;
+}
+
+export async function fillExerciseMedia(maxItems = 6): Promise<MediaFillResult> {
   const res = await fetch(`${API_BASE}/media/fill?max_items=${maxItems}`, { method: "POST" });
   return jsonOrThrow(res, "Could not download animations");
 }

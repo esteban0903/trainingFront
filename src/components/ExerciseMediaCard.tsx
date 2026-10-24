@@ -11,8 +11,8 @@ import {
 } from "@/lib/api";
 
 /**
- * Animated demo (ExerciseDB GIF stored by our backend) + target muscles + steps.
- * "Change" lets the user pick another ExerciseDB exercise when the automatic match is wrong.
+ * Animated demo stored by our backend (ExerciseDB GIF, or free-exercise-db photos animated)
+ * + target muscles + steps. "Change" lets the user pick another one when the automatic match is wrong.
  */
 export default function ExerciseMediaCard({
   exerciseId,
@@ -56,7 +56,8 @@ export default function ExerciseMediaCard({
           <div className="space-y-3 min-w-0">
             {media?.external_name && (
               <p className="text-[11px] text-gray-500">
-                ExerciseDB: <span className="text-gray-300 capitalize">{media.external_name}</span>
+                {media.source === "freedb" ? "free-exercise-db" : "ExerciseDB"}:{" "}
+                <span className="text-gray-300 capitalize">{media.external_name}</span>
                 {media.locked && <span className="text-gray-600"> · chosen by you</span>}
               </p>
             )}
@@ -158,8 +159,8 @@ function MediaPicker({
 
   const pick = async (c: MediaCandidate) => {
     try {
-      setSaving(c.external_id);
-      await chooseExerciseMedia(exerciseId, c.external_id);
+      setSaving(`${c.source}:${c.external_id}`);
+      await chooseExerciseMedia(exerciseId, c.external_id, c.source);
       onPicked();
     } catch (e: any) {
       setError(e.message || "Could not save");
@@ -205,7 +206,9 @@ function MediaPicker({
             Search
           </button>
         </form>
-        <p className="text-[10px] text-gray-500">Tip: ExerciseDB names machines as “lever…” and cable moves as “cable…”.</p>
+        <p className="text-[10px] text-gray-500">
+          Tip: machines are usually named “Machine…” and cable moves “cable…”. GIF = animated, Photos = start/end positions.
+        </p>
 
         {error && <p className="text-xs text-rose-300">{error}</p>}
         {results && results.length === 0 && <p className="text-xs text-gray-400">No results. Try other words.</p>}
@@ -213,25 +216,32 @@ function MediaPicker({
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {(results || []).map((c) => (
             <button
-              key={c.external_id}
+              key={`${c.source}:${c.external_id}`}
               onClick={() => pick(c)}
               disabled={!!saving}
               className="text-left rounded-2xl border border-white/10 hover:border-orange-400/60 bg-[#0A0C10] overflow-hidden transition-colors disabled:opacity-60"
             >
-              <div className="bg-white aspect-square">
+              <div className="bg-white aspect-square relative">
                 <img src={c.gif_url} alt={c.name} className="w-full h-full object-contain" loading="lazy" />
+                <span
+                  className={`absolute top-1.5 left-1.5 text-[9px] font-black px-1.5 py-0.5 rounded ${
+                    c.source === "exercisedb" ? "bg-orange-500 text-black" : "bg-gray-800 text-white"
+                  }`}
+                >
+                  {c.source === "exercisedb" ? "GIF" : "Photos"}
+                </span>
               </div>
               <div className="p-2">
                 <span className="block text-[11px] font-bold text-white capitalize leading-tight">{c.name}</span>
                 <span className="block text-[10px] text-gray-500 capitalize truncate">{c.target_muscles.join(", ")}</span>
-                {saving === c.external_id && <Loader2 className="w-3.5 h-3.5 animate-spin text-orange-300 mt-1" />}
+                {saving === `${c.source}:${c.external_id}` && <Loader2 className="w-3.5 h-3.5 animate-spin text-orange-300 mt-1" />}
               </div>
             </button>
           ))}
         </div>
         {!results && !loading && (
           <button onClick={runSearch} className="w-full py-2.5 rounded-xl bg-white/5 text-xs font-bold text-gray-300">
-            Search ExerciseDB for “{q}”
+            Search for “{q}”
           </button>
         )}
       </div>

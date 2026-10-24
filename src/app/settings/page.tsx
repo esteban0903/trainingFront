@@ -23,19 +23,30 @@ export default function SettingsPage() {
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaMsg, setMediaMsg] = useState<string | null>(null);
 
-  /** Downloads ExerciseDB animations for every exercise that doesn't have one, in small batches. */
+  /**
+   * Downloads animations for every exercise that doesn't have one, in small batches.
+   * The first time it also copies the exercise catalogs (~1-2 min), so it loops while the backend says "more".
+   */
   const handleFillMedia = async () => {
     setMediaBusy(true);
     setMediaMsg("Looking up animations…");
     let found = 0;
     let checked = 0;
+    let idle = 0;
     try {
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 60; i++) {
         const r = await fillExerciseMedia(6);
         found += r.found;
         checked += r.checked;
-        setMediaMsg(`Checked ${checked} exercises · ${found} animations saved · ${r.remaining} left`);
-        if (r.remaining === 0 || r.checked === 0) break;
+        const cat = r.catalog;
+        const catalogMsg = cat.ready
+          ? ""
+          : `Loading exercise catalog (${cat.exercisedb.rows + cat.freedb.rows} exercises so far)… `;
+        setMediaMsg(`${catalogMsg}Checked ${checked} · ${found} animations saved · ${r.remaining} left`);
+        if (!r.more) break;
+        // stop if the catalog stops growing and nothing gets processed (e.g. the API is down)
+        idle = r.checked === 0 && cat.errors?.length ? idle + 1 : 0;
+        if (idle >= 3) throw new Error(cat.errors?.join(" · ") || "The exercise catalog is not responding");
       }
       setMediaMsg(
         `Done: ${found} new animations saved (${checked} checked). Exercises without a confident match can be fixed from their page → “Find animation”.`
@@ -251,7 +262,7 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {/* Exercise animations (ExerciseDB) */}
+      {/* Exercise animations (ExerciseDB GIFs + free-exercise-db photos) */}
       <div className="bg-[#12151D] rounded-3xl p-5 sm:p-6 border border-orange-500/20 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -260,8 +271,8 @@ export default function SettingsPage() {
               Exercise animations
             </h2>
             <p className="text-xs text-gray-400 mt-1">
-              GIFs from ExerciseDB are downloaded once and stored in your database. New exercises get theirs
-              automatically after each sync.
+              Animations (ExerciseDB GIFs, or free-exercise-db photos when there is no GIF) are downloaded once and
+              stored in your database. New exercises get theirs automatically after each sync.
             </p>
           </div>
           <button
