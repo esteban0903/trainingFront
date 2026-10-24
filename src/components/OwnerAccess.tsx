@@ -1,31 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, KeyRound, Link2, Loader2, LogOut, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Check, Copy, KeyRound, Loader2, LogOut, ShieldAlert, ShieldCheck } from "lucide-react";
 import { checkOwner, getOwnerToken, setOwnerToken, useOwner } from "@/lib/owner";
 
-/** Settings card: link this device once (key or pairing link) so it can edit forever. */
+/** Settings card: shows whether this device can edit; linked devices can copy the pairing link for another one. */
 export function OwnerAccessCard() {
   const { loading, protected: isProtected, owner } = useOwner();
-  const [key, setKey] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-
-  const link = async () => {
-    const token = key.trim();
-    if (!token) return;
-    setBusy(true);
-    setError(null);
-    const res = await checkOwner(token);
-    setBusy(false);
-    if (res.protected && res.owner) {
-      setOwnerToken(token);
-      setKey("");
-    } else {
-      setError("That key is not correct.");
-    }
-  };
 
   const copyPairingLink = async () => {
     const token = getOwnerToken();
@@ -81,37 +63,10 @@ export function OwnerAccessCard() {
           </p>
         </>
       ) : (
-        <>
-          <p className="text-xs text-gray-400">
-            Read-only on this device. If this is your phone or computer, enter your owner key once (or open the pairing
-            link) and it will be remembered.
-          </p>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              link();
-            }}
-            className="flex gap-2"
-          >
-            <input
-              type="password"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              placeholder="Owner key"
-              autoComplete="current-password"
-              className="input"
-            />
-            <button
-              type="submit"
-              disabled={busy || !key.trim()}
-              className="shrink-0 inline-flex items-center gap-1.5 px-3 rounded-xl bg-cyan-500 text-black text-xs font-black disabled:opacity-60"
-            >
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-              Link device
-            </button>
-          </form>
-          {error && <p className="text-xs text-rose-300">{error}</p>}
-        </>
+        <p className="text-xs text-gray-400">
+          Read-only on this device. To edit from your phone or computer, open your pairing link on it once: it will be
+          remembered.
+        </p>
       )}
     </div>
   );
