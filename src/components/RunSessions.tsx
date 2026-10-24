@@ -114,15 +114,29 @@ export function RunSessionsPaste({ onSaved }: { onSaved: () => void }) {
     try {
       setBusy(send ? "send" : "save");
       setMessage(null);
-      const r = await saveRunSessions(text, send);
-      const failed = r.sessions.filter((s) => s.send_error);
-      setMessage(
-        r.sent
-          ? failed.length
-            ? `Saved. ${r.sessions.length - failed.length} sent to Garmin, ${failed.length} failed: ${failed[0].send_error}`
-            : `Saved and sent to Garmin: ${r.sessions.length} sessions scheduled. Sync your watch.`
-          : `Saved ${r.sessions.length} sessions in your run plan.`
-      );
+      // save first, then send one session per request (a whole month fits in the server's time limit)
+      const r = await saveRunSessions(text, false);
+      if (send) {
+        let ok = 0;
+        const failed: string[] = [];
+        for (const [i, s] of r.sessions.entries()) {
+          setMessage(`Sending to Garmin ${i + 1}/${r.sessions.length}…`);
+          try {
+            const res = await sendRunSession(s.date);
+            if (res.send_error) failed.push(`${s.date}: ${res.send_error}`);
+            else ok++;
+          } catch (e) {
+            failed.push(`${s.date}: ${e instanceof Error ? e.message : "error"}`);
+          }
+        }
+        setMessage(
+          failed.length
+            ? `Saved. ${ok} sent to Garmin, ${failed.length} failed (${failed[0]}). Use "Send" below to retry.`
+            : `Saved and sent to Garmin: ${ok} sessions scheduled. Sync your watch.`
+        );
+      } else {
+        setMessage(`Saved ${r.sessions.length} sessions in your run plan.`);
+      }
       setText("");
       setPreview(null);
       onSaved();
