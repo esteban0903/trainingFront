@@ -236,6 +236,7 @@ export interface RunEffort {
   reasons: string[];
   data_source?: "garmin" | "history" | "basic";
   gym_impact?: GymImpact;
+  performance?: { level: "above" | "usual" | "below"; label: string; notes: string[] } | null;
 }
 
 export interface RecentRunEffort extends RunEffort {

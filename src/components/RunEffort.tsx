@@ -17,6 +17,12 @@ const IMPACT_STYLE: Record<GymImpact["level"], string> = {
   heavy: "text-rose-300",
 };
 
+const PERF_STYLE: Record<"above" | "usual" | "below", string> = {
+  above: "text-emerald-300",
+  usual: "text-gray-200",
+  below: "text-orange-300",
+};
+
 export function EffortBadge({ effort, label }: { effort: RunEffort["effort"]; label: string }) {
   return (
     <span className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-bold ${EFFORT_STYLE[effort]}`}>
@@ -58,6 +64,18 @@ export function RunEffortCard({ effort }: { effort: RunEffort }) {
           ))}
         </ul>
       )}
+      {effort.performance && (
+        <div className="rounded-xl bg-[#0A0C10] border border-white/5 p-3 space-y-1">
+          <span className={`text-[12px] font-bold ${PERF_STYLE[effort.performance.level]}`}>
+            Performance: {effort.performance.label}
+          </span>
+          {effort.performance.notes.map((n, i) => (
+            <p key={i} className="text-[12px] text-gray-400">
+              {n}
+            </p>
+          ))}
+        </div>
+      )}
       {effort.gym_impact && <GymImpactLine impact={effort.gym_impact} />}
       {effort.data_source === "basic" && (
         <p className="text-[10px] text-gray-500">Few runs in your history yet: the analysis gets more personal as you log more.</p>
@@ -91,6 +109,11 @@ export function RecentRunsEffort({ runs, impact }: { runs: RecentRunEffort[]; im
               <span className="text-xs font-bold text-white">{r.type_label}</span>
               {r.distance_km != null && <span className="text-[11px] text-cyan-300 font-mono">{r.distance_km} km</span>}
               <EffortBadge effort={r.effort} label={r.effort_label} />
+              {r.performance && r.performance.level !== "usual" && (
+                <span className={`text-[11px] font-bold ${PERF_STYLE[r.performance.level]}`}>
+                  {r.performance.level === "above" ? "▲" : "▼"} {r.performance.label}
+                </span>
+              )}
             </div>
             <p className="text-[11px] text-gray-400 line-clamp-2">{r.reasons.slice(0, 2).join(" ")}</p>
           </Link>
