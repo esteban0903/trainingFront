@@ -7,6 +7,7 @@ import { fetchPlannedRuns, fetchRecentRunEffort, GymImpact, localISODate, Planne
 import { PlannedSessionsList, RunSessionsPaste } from "@/components/RunSessions";
 import { RecentRunsEffort } from "@/components/RunEffort";
 import { useOwner } from "@/lib/owner";
+import { PageHeader } from "@/components/ui";
 
 /** Upcoming sessions shown below the paste box (about 4 months ahead). */
 const AHEAD_DAYS = 120;
@@ -46,28 +47,31 @@ export default function RunPlanPage() {
 
   return (
     <div className="space-y-5 max-w-3xl mx-auto animate-fadeIn">
-      <div>
-        <div className="flex items-center gap-2 text-xs font-semibold text-orange-400 tracking-wider uppercase mb-1">
-          <Footprints className="w-3.5 h-3.5" />
-          <span>Run plan</span>
-          {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-gray-400" />}
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">Running</h1>
-        <p className="text-xs text-gray-400 mt-1 max-w-xl">
-          Paste your sessions: the type (easy, intervals, long) is read from the workout and they appear on the{" "}
-          <Link href="/" className="text-orange-300 font-semibold">
-            calendar
+      <PageHeader
+        eyebrow="Running"
+        icon={loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Footprints className="h-3.5 w-3.5" />}
+        title="Run plan"
+        subtitle={
+          <>
+            Paste your sessions: the type (easy, intervals, long) is read from the workout and they appear on the{" "}
+            <Link href="/" className="font-semibold text-orange-300 hover:text-orange-200">
+              calendar
+            </Link>
+            . After each run it is compared with your own history and Garmin data, and the next leg/glute day is adjusted.
+          </>
+        }
+        actions={
+          <Link href="/running" className="btn-secondary btn-sm">
+            Running analytics →
           </Link>
-          . After each run, it is compared with your own history and Garmin data, and the next leg/glute day is
-          adjusted.
-        </p>
-      </div>
+        }
+      />
 
       {owner && <RunSessionsPaste onSaved={load} />}
 
       <RecentRunsEffort runs={recent} impact={impact} />
 
-      {message && <p className="text-[11px] text-gray-300">{message}</p>}
+      {message && <p className="text-xs text-gray-300">{message}</p>}
 
       <PlannedSessionsList runs={plannedRows} owner={owner} onChanged={load} />
     </div>

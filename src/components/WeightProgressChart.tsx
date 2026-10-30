@@ -182,19 +182,19 @@ export default function WeightProgressChart({ points }: { points: WeightPoint[] 
 
         {sel && active !== null && (
           <div
-            className="pointer-events-none absolute -top-1 px-2.5 py-1.5 rounded-xl bg-[#1B2030] border border-white/10 shadow-xl text-[11px] whitespace-nowrap"
+            className="pointer-events-none absolute -top-1 px-2.5 py-1.5 rounded-xl bg-surface-2 border border-line-strong shadow-xl text-xs whitespace-nowrap"
             style={{
               left: Math.min(Math.max(geom.x(active) - 70, 0), Math.max(width - 140, 0)),
             }}
           >
-            <span className="font-black text-white">{fmtWeight(sel.weight)} lb</span>
+            <span className="font-bold text-white">{fmtWeight(sel.weight)} lb</span>
             <span className="text-gray-400"> × {sel.reps.join("-") || "—"}</span>
-            <span className="block text-[10px] text-gray-500">{fmtShortDate(sel.date)}</span>
+            <span className="block text-xs text-gray-400">{fmtShortDate(sel.date)}</span>
           </div>
         )}
       </div>
 
-      <p className="text-[11px] text-gray-500 leading-relaxed">
+      <p className="text-xs text-gray-400 leading-relaxed">
         Each dot is the heaviest working set of a session (warm-ups excluded).
         <span className="text-emerald-400"> Green</span> = more weight than the session before,
         <span className="text-rose-400"> red</span> = less.
@@ -231,13 +231,13 @@ function Stat({
   const color = tone === "up" ? "text-emerald-400" : tone === "down" ? "text-rose-400" : "text-white";
   const Icon = tone === "up" ? TrendingUp : tone === "down" ? TrendingDown : Minus;
   return (
-    <div className="bg-[#0A0C10] rounded-2xl border border-white/5 p-2.5 sm:p-3 min-w-0">
-      <span className="text-[10px] uppercase tracking-wider font-bold text-gray-500 block truncate">{label}</span>
-      <span className={`flex items-center gap-1 text-base sm:text-xl font-black ${color} truncate`}>
+    <div className="bg-canvas rounded-xl border border-line p-2.5 sm:p-3 min-w-0">
+      <span className="text-xs uppercase tracking-wider font-bold text-gray-400 block truncate">{label}</span>
+      <span className={`flex items-center gap-1 text-base sm:text-xl font-bold ${color} truncate`}>
         {label !== "Now" && <Icon className="w-3.5 h-3.5 shrink-0" />}
         {value}
       </span>
-      <span className="text-[10px] text-gray-500 block truncate">{sub}</span>
+      <span className="text-xs text-gray-400 block truncate">{sub}</span>
     </div>
   );
 }

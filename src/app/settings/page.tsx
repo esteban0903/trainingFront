@@ -17,6 +17,9 @@ import { fetchSystemStatus, triggerGarminSync, fillExerciseMedia, SystemStatus }
 import { OwnerAccessCard } from "@/components/OwnerAccess";
 import { AutoSendRunningToggle } from "@/components/RunSessions";
 import { useOwner } from "@/lib/owner";
+import { Badge, Card, CardHeader, Notice, PageHeader } from "@/components/ui";
+import RotationCard from "@/components/RotationCard";
+import PhotosCard from "@/components/PhotosCard";
 
 export default function SettingsPage() {
   const [status, setStatus] = useState<SystemStatus | null>(null);
@@ -121,200 +124,115 @@ export default function SettingsPage() {
     );
   }
 
-  return (
-    <div className="space-y-8 animate-fadeIn max-w-4xl">
-      {/* Header */}
-      <div>
-        <div className="flex items-center gap-2 text-xs font-semibold text-gray-400 tracking-wider uppercase mb-1">
-          <SettingsIcon className="w-3.5 h-3.5 text-cyan-400" />
-          <span>System Settings</span>
-        </div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-          SETTINGS & SYSTEM STATUS
-        </h1>
-        <p className="text-sm text-gray-400 mt-1">
-          Manage system status, background scheduler, and cloud database connectivity.
-        </p>
+  const stat = (label: string, value: React.ReactNode, hint: string, icon: React.ReactNode, tone: string) => (
+    <div className="card flex items-center gap-4 p-5">
+      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${tone}`}>{icon}</span>
+      <div className="min-w-0">
+        <span className="block text-xs font-medium text-gray-400">{label}</span>
+        <span className="block truncate text-lg font-semibold tracking-tight text-white">{value}</span>
+        <span className="block truncate text-xs text-gray-400">{hint}</span>
       </div>
+    </div>
+  );
+
+  return (
+    <div className="max-w-4xl space-y-6">
+      <PageHeader
+        eyebrow="Settings"
+        icon={<SettingsIcon className="h-3.5 w-3.5" />}
+        title="Settings & system status"
+        subtitle="Garmin connection, automatic sync, your gym rotation and device access."
+      />
 
       {syncMessage && (
-        <div
-          className={`p-4 rounded-2xl flex items-center justify-between border ${
-            syncMessage.type === "success"
-              ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-300"
-              : "bg-red-950/40 border-red-500/40 text-red-300"
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            {syncMessage.type === "success" ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-            ) : (
-              <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
-            )}
-            <span className="text-xs sm:text-sm font-medium">{syncMessage.text}</span>
+        <Notice tone={syncMessage.type === "success" ? "emerald" : "rose"} icon={syncMessage.type === "success" ? <CheckCircle2 className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}>
+          <div className="flex items-center justify-between gap-3">
+            <span>{syncMessage.text}</span>
+            <button onClick={() => setSyncMessage(null)} className="shrink-0 text-xs font-semibold opacity-70 hover:opacity-100">
+              Dismiss
+            </button>
           </div>
-          <button
-            onClick={() => setSyncMessage(null)}
-            className="text-xs opacity-75 hover:opacity-100 font-bold ml-4"
-          >
-            Dismiss
-          </button>
-        </div>
+        </Notice>
       )}
 
-      <OwnerAccessCard />
-
-      <AutoSendRunningToggle />
-
-      {/* System Status Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Total Activities */}
-        <div className="bg-[#12151D] p-5 rounded-2xl border border-white/5 shadow-md flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-cyan-500/10 flex items-center justify-center text-cyan-400">
-            <Database className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs text-gray-400 block font-medium">Stored Activities</span>
-            <span className="text-2xl font-black text-white">
-              {loading ? "..." : status?.total_activities_stored || 0}
-            </span>
-          </div>
-        </div>
-
-        {/* Integration Status */}
-        <div className="bg-[#12151D] p-5 rounded-2xl border border-white/5 shadow-md flex items-center gap-4">
-          <div
-            className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-              status?.has_tokens
-                ? "bg-emerald-500/10 text-emerald-400"
-                : "bg-cyan-500/10 text-cyan-400"
-            }`}
-          >
-            <ShieldCheck className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs text-gray-400 block font-medium">Garmin Session</span>
-            <span className="text-sm font-bold text-white block">
-              {status?.has_tokens ? "Connected & Active" : "Direct Credentials"}
-            </span>
-            <span className="text-[11px] text-gray-500">
-              {status?.has_tokens ? "Valid authentication tokens" : "Authenticates via email/password"}
-            </span>
-          </div>
-        </div>
-
-        {/* Database Status */}
-        <div className="bg-[#12151D] p-5 rounded-2xl border border-white/5 shadow-md flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-400">
-            <Server className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs text-gray-400 block font-medium">Database</span>
-            <span className="text-sm font-bold text-white block">PostgreSQL</span>
-            <span className="text-[11px] text-emerald-400 font-medium">Neon Cloud DB (Online)</span>
-          </div>
-        </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {stat("Stored activities", loading ? "…" : status?.total_activities_stored || 0, "Gym + running", <Database className="h-6 w-6" />, "bg-sky-500/10 text-sky-400")}
+        {stat(
+          "Garmin session",
+          status?.has_tokens ? "Connected" : "Direct login",
+          status?.has_tokens ? "Valid tokens" : "Email / password",
+          <ShieldCheck className="h-6 w-6" />,
+          status?.has_tokens ? "bg-emerald-500/10 text-emerald-400" : "bg-sky-500/10 text-sky-400"
+        )}
+        {stat("Database", "PostgreSQL", "Neon cloud · online", <Server className="h-6 w-6" />, "bg-violet-500/10 text-violet-400")}
       </div>
 
-      {/* Automatic Daily Sync Info Box */}
-      <div className="bg-[#12151D] p-6 sm:p-7 rounded-3xl border border-white/10 shadow-lg space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-cyan-500/10 flex items-center justify-center text-cyan-400">
-              <Clock className="w-5 h-5" />
+      <Card>
+        <CardHeader
+          icon={<Clock className="h-5 w-5" />}
+          tone="sky"
+          title="Daily synchronization"
+          subtitle="Runs every evening at 7:00 PM (Colombia) and imports new workouts without duplicates."
+          action={
+            <div className="flex items-center gap-2">
+              {owner && (
+                <button onClick={handleSyncNow} disabled={syncing} className="btn-primary">
+                  <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+                  {syncing ? "Syncing…" : "Sync now"}
+                </button>
+              )}
+              <Badge tone="emerald">
+                <CheckCircle2 className="h-3.5 w-3.5" /> Active
+              </Badge>
+            </div>
+          }
+        />
+        {status?.last_sync && (
+          <div className="well grid grid-cols-2 gap-4 p-4 text-sm sm:grid-cols-4">
+            <div>
+              <span className="eyebrow block">Status</span>
+              <span className="font-semibold text-emerald-300">{status.last_sync.status}</span>
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-white">Daily Automatic Synchronization</h2>
-              <span className="text-xs text-gray-400">Runs daily via Vercel Cron at 7:00 PM (19:00 COT)</span>
+              <span className="eyebrow block">When</span>
+              <span className="text-white">{status.last_sync.start ? new Date(status.last_sync.start).toLocaleString() : "—"}</span>
             </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {owner && <button
-              onClick={handleSyncNow}
-              disabled={syncing}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black text-xs font-bold transition-all shadow-md shadow-cyan-500/20 active:scale-95 disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} />
-              <span>{syncing ? "Syncing with Garmin..." : "Sync Now"}</span>
-            </button>}
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Active</span>
+            <div>
+              <span className="eyebrow block">New activities</span>
+              <span className="tabular text-white">{status.last_sync.new_activities}</span>
             </div>
-          </div>
-        </div>
-
-        <p className="text-xs sm:text-sm text-gray-400 leading-relaxed">
-          The cloud backend triggers automated daily synchronization with Garmin Connect every evening at 7:00 PM (Colombia Time / 00:00 UTC). It automatically retrieves new workouts, applies exercise classification rules, and synchronizes strength and running data without creating duplicates. You can also trigger an immediate sync at any time using the button above.
-        </p>
-
-        {status?.last_sync && (
-          <div className="p-4 rounded-2xl bg-[#0E1118] border border-white/5 space-y-1">
-            <span className="text-[11px] text-gray-400 uppercase font-semibold tracking-wider block">
-              Last Sync Report
-            </span>
-            <div className="flex flex-wrap items-center gap-4 text-xs text-white">
-              <span>
-                <strong className="text-gray-400 font-normal">Status:</strong>{" "}
-                <span className="text-emerald-400 font-semibold">{status.last_sync.status}</span>
-              </span>
-              {status.last_sync.start && (
-                <span>
-                  <strong className="text-gray-400 font-normal">Time:</strong>{" "}
-                  {new Date(status.last_sync.start).toLocaleString()}
-                </span>
-              )}
-              <span>
-                <strong className="text-gray-400 font-normal">New Activities:</strong>{" "}
-                {status.last_sync.new_activities}
-              </span>
+            <div>
+              <span className="eyebrow block">History from</span>
+              <span className="text-white">Jul 7, 2025</span>
             </div>
-            {status.last_sync.message && (
-              <p className="text-xs text-gray-400 mt-1 italic">{status.last_sync.message}</p>
-            )}
+            {status.last_sync.message && <p className="col-span-full text-xs italic text-gray-400">{status.last_sync.message}</p>}
           </div>
         )}
+      </Card>
 
-        <div className="pt-2 border-t border-white/5 flex flex-wrap items-center gap-6 text-xs text-gray-400">
-          <div>
-            <span className="font-semibold text-gray-300">Historical Start Date:</span>{" "}
-            <span className="text-cyan-400 font-mono">July 7, 2025</span>
-          </div>
-          <div>
-            <span className="font-semibold text-gray-300">Cron Schedule:</span>{" "}
-            <span className="text-white font-mono">19:00 COT (00:00 UTC)</span>
-          </div>
-          <div>
-            <span className="font-semibold text-gray-300">Duplicate Check:</span>{" "}
-            <span className="text-emerald-400 font-medium">Idempotent by Garmin Activity ID</span>
-          </div>
-        </div>
-      </div>
+      <AutoSendRunningToggle />
+      {owner && <RotationCard />}
+      {owner && <PhotosCard />}
 
-      {/* Exercise animations (ExerciseDB GIFs + free-exercise-db photos) */}
-      <div className="bg-[#12151D] rounded-3xl p-5 sm:p-6 border border-orange-500/20 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-              <PlayCircle className="w-5 h-5 text-orange-400" />
-              Exercise animations
-            </h2>
-            <p className="text-xs text-gray-400 mt-1">
-              Animations (ExerciseDB GIFs, or free-exercise-db photos when there is no GIF) are downloaded once and
-              stored in your database. New exercises get theirs automatically after each sync.
-            </p>
-          </div>
-          {owner && <button
-            onClick={handleFillMedia}
-            disabled={mediaBusy}
-            className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-xs font-black disabled:opacity-60"
-          >
-            <RefreshCw className={`w-4 h-4 ${mediaBusy ? "animate-spin" : ""}`} />
-            {mediaBusy ? "Downloading…" : "Download missing animations"}
-          </button>}
-        </div>
-        {mediaMsg && <p className="text-xs text-gray-300 bg-[#0A0C10] border border-white/5 rounded-xl px-3 py-2">{mediaMsg}</p>}
-      </div>
+      <Card>
+        <CardHeader
+          icon={<PlayCircle className="h-5 w-5" />}
+          tone="orange"
+          title="Exercise animations"
+          subtitle="ExerciseDB GIFs (or free-exercise-db photos) are downloaded once and kept in your database. New exercises get theirs after each sync."
+          action={
+            owner && (
+              <button onClick={handleFillMedia} disabled={mediaBusy} className="btn-primary shrink-0">
+                <RefreshCw className={`h-4 w-4 ${mediaBusy ? "animate-spin" : ""}`} />
+                {mediaBusy ? "Downloading…" : "Download missing"}
+              </button>
+            )
+          }
+        />
+        {mediaMsg && <p className="rounded-xl border border-line bg-canvas px-3 py-2 text-xs text-gray-300">{mediaMsg}</p>}
+      </Card>
+
+      <OwnerAccessCard />
     </div>
   );
 }

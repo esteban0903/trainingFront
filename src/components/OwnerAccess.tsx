@@ -9,6 +9,22 @@ import { checkOwner, getOwnerToken, setOwnerToken, useOwner } from "@/lib/owner"
 export function OwnerAccessCard() {
   const { loading, protected: isProtected, owner } = useOwner();
   const [copied, setCopied] = useState(false);
+  const [key, setKey] = useState("");
+  const [keyMsg, setKeyMsg] = useState<string | null>(null);
+
+  /** Link this device by pasting the key (needed in the Android app, which has no address bar). */
+  const linkWithKey = async () => {
+    const token = key.trim();
+    if (!token) return;
+    const res = await checkOwner(token);
+    if (res.protected && res.owner) {
+      setOwnerToken(token);
+      setKey("");
+      setKeyMsg(null);
+    } else {
+      setKeyMsg("That key is not valid.");
+    }
+  };
 
   const copyPairingLink = async () => {
     const token = getOwnerToken();
@@ -24,9 +40,9 @@ export function OwnerAccessCard() {
   };
 
   return (
-    <div className="bg-[#12151D] rounded-3xl p-5 sm:p-6 border border-white/10 space-y-3">
+    <div className="card space-y-3 p-5 sm:p-6">
       <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-        <KeyRound className="w-5 h-5 text-cyan-400" />
+        <KeyRound className="w-5 h-5 text-sky-400" />
         Owner access
       </h2>
 
@@ -59,15 +75,34 @@ export function OwnerAccessCard() {
               <LogOut className="w-3.5 h-3.5" /> Unlink this device
             </button>
           </div>
-          <p className="text-[10px] text-gray-500">
+          <p className="text-xs text-gray-400">
             The link contains your key: open it once on your phone or computer and don&apos;t share it.
           </p>
         </>
       ) : (
-        <p className="text-xs text-gray-400">
-          Read-only on this device. To edit from your phone or computer, open your pairing link on it once: it will be
-          remembered.
-        </p>
+        <>
+          <p className="text-xs text-gray-400">
+            Read-only on this device. Open your pairing link on it once, or paste your key below: it will be remembered.
+          </p>
+          <div className="flex gap-2">
+            <input
+              type="password"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder="Owner key"
+              autoComplete="off"
+              className="input flex-1"
+            />
+            <button
+              onClick={linkWithKey}
+              className="px-3 py-2 rounded-xl bg-sky-500 text-black text-xs font-bold disabled:opacity-50"
+              disabled={!key.trim()}
+            >
+              Link
+            </button>
+          </div>
+          {keyMsg && <p className="text-xs text-rose-300">{keyMsg}</p>}
+        </>
       )}
     </div>
   );
@@ -98,7 +133,7 @@ export function OwnerPairing() {
 
   if (!msg) return null;
   return (
-    <div className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-xl bg-[#12151D] border border-cyan-500/40 text-xs font-bold text-cyan-200 shadow-xl">
+    <div className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-xl bg-surface border border-sky-500/40 text-xs font-bold text-sky-200 shadow-xl">
       {msg}
     </div>
   );
@@ -141,16 +176,16 @@ export function VisitorWelcome() {
   ];
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-cyan-500/30 bg-gradient-to-br from-cyan-950/60 via-[#12151D] to-[#12151D] p-5 sm:p-6">
+    <div className="relative overflow-hidden rounded-2xl border border-sky-500/30 bg-gradient-to-br from-sky-950/60 via-surface to-surface p-5 sm:p-6">
       <button
         onClick={close}
-        className="absolute top-3 right-3 p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/10"
+        className="absolute top-3 right-3 p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10"
         aria-label="Close welcome message"
       >
         <X className="w-4 h-4" />
       </button>
-      <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Welcome 👋</span>
-      <h1 className="mt-1 text-2xl sm:text-3xl font-black tracking-tight text-white">Esteban Training</h1>
+      <span className="text-xs font-bold uppercase tracking-wider text-sky-300">Welcome 👋</span>
+      <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-white">Esteban Training</h1>
       <p className="mt-2 max-w-2xl text-sm text-gray-300 leading-relaxed">
         This is Esteban&apos;s training log, synced automatically from his Garmin watch. Here you&apos;ll find every gym
         day and run, the loads and reps of each exercise, how they&apos;ve progressed over time and what&apos;s coming
@@ -161,7 +196,7 @@ export function VisitorWelcome() {
           <Link
             key={l.href}
             href={l.href}
-            className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-gray-200 hover:border-cyan-400/50 hover:text-white"
+            className="px-3 py-1.5 rounded-xl bg-white/5 border border-line-strong text-xs font-bold text-gray-200 hover:border-sky-400/50 hover:text-white"
           >
             {l.label}
           </Link>

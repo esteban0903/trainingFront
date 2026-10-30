@@ -25,7 +25,7 @@ const PERF_STYLE: Record<"above" | "usual" | "below", string> = {
 
 export function EffortBadge({ effort, label }: { effort: RunEffort["effort"]; label: string }) {
   return (
-    <span className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-bold ${EFFORT_STYLE[effort]}`}>
+    <span className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-xs font-bold ${EFFORT_STYLE[effort]}`}>
       {label}
     </span>
   );
@@ -33,7 +33,7 @@ export function EffortBadge({ effort, label }: { effort: RunEffort["effort"]; la
 
 export function GymImpactLine({ impact }: { impact: GymImpact }) {
   return (
-    <div className="flex items-start gap-2 rounded-xl bg-[#0A0C10] border border-white/5 p-3">
+    <div className="flex items-start gap-2 rounded-xl bg-canvas border border-line p-3">
       <Dumbbell className={`w-4 h-4 mt-0.5 shrink-0 ${IMPACT_STYLE[impact.level]}`} />
       <div className="text-[12px] leading-relaxed">
         <span className={`font-bold ${IMPACT_STYLE[impact.level]}`}>{impact.label}.</span>{" "}
@@ -46,26 +46,26 @@ export function GymImpactLine({ impact }: { impact: GymImpact }) {
 /** "How hard was this run for you" card for the activity page. */
 export function RunEffortCard({ effort }: { effort: RunEffort }) {
   return (
-    <div className="bg-[#12151D] rounded-2xl border border-white/5 p-4 sm:p-5 space-y-3">
+    <div className="bg-surface rounded-xl border border-line p-4 sm:p-5 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <ActivityIcon className="w-4 h-4 text-cyan-300" />
-        <span className="text-sm font-black text-white">How it was for you</span>
+        <ActivityIcon className="w-4 h-4 text-sky-300" />
+        <span className="text-sm font-bold text-white">How it was for you</span>
         <EffortBadge effort={effort.effort} label={effort.effort_label} />
-        <span className="rounded-lg border border-white/10 px-2 py-0.5 text-[11px] font-bold text-gray-300">{effort.type_label}</span>
+        <span className="rounded-lg border border-line-strong px-2 py-0.5 text-xs font-bold text-gray-300">{effort.type_label}</span>
       </div>
       <p className="text-[13px] text-gray-200">{effort.verdict}</p>
       {effort.reasons.length > 0 && (
         <ul className="space-y-1">
           {effort.reasons.map((r, i) => (
             <li key={i} className="text-[12px] text-gray-400 flex gap-2">
-              <span className="text-gray-600">•</span>
+              <span className="text-gray-500">•</span>
               <span>{r}</span>
             </li>
           ))}
         </ul>
       )}
       {effort.performance && (
-        <div className="rounded-xl bg-[#0A0C10] border border-white/5 p-3 space-y-1">
+        <div className="rounded-xl bg-canvas border border-line p-3 space-y-1">
           <span className={`text-[12px] font-bold ${PERF_STYLE[effort.performance.level]}`}>
             Performance: {effort.performance.label}
           </span>
@@ -78,7 +78,7 @@ export function RunEffortCard({ effort }: { effort: RunEffort }) {
       )}
       {effort.gym_impact && <GymImpactLine impact={effort.gym_impact} />}
       {effort.data_source === "basic" && (
-        <p className="text-[10px] text-gray-500">Few runs in your history yet: the analysis gets more personal as you log more.</p>
+        <p className="text-xs text-gray-400">Few runs in your history yet: the analysis gets more personal as you log more.</p>
       )}
     </div>
   );
@@ -92,9 +92,9 @@ function fmtDay(iso: string) {
 export function RecentRunsEffort({ runs, impact }: { runs: RecentRunEffort[]; impact: GymImpact | null }) {
   if (!runs.length) return null;
   return (
-    <div className="bg-[#12151D] rounded-3xl border border-white/5 p-3 sm:p-4 space-y-3">
-      <span className="text-sm font-black text-white flex items-center gap-2">
-        <ActivityIcon className="w-4 h-4 text-cyan-300" /> Your last runs
+    <div className="bg-surface rounded-2xl border border-line p-3 sm:p-4 space-y-3">
+      <span className="text-sm font-bold text-white flex items-center gap-2">
+        <ActivityIcon className="w-4 h-4 text-sky-300" /> Your last runs
       </span>
       {impact && <GymImpactLine impact={impact} />}
       <div className="space-y-2">
@@ -102,20 +102,20 @@ export function RecentRunsEffort({ runs, impact }: { runs: RecentRunEffort[]; im
           <Link
             key={r.activity_id}
             href={`/activities/${r.activity_id}`}
-            className="block rounded-2xl bg-[#0A0C10] border border-white/5 hover:border-white/15 p-3 transition-colors"
+            className="block rounded-xl bg-canvas border border-line hover:border-white/15 p-3 transition-colors"
           >
             <div className="flex flex-wrap items-center gap-2 mb-1">
-              <span className="text-[11px] font-bold text-gray-400">{fmtDay(r.date)}</span>
+              <span className="text-xs font-bold text-gray-400">{fmtDay(r.date)}</span>
               <span className="text-xs font-bold text-white">{r.type_label}</span>
-              {r.distance_km != null && <span className="text-[11px] text-cyan-300 font-mono">{r.distance_km} km</span>}
+              {r.distance_km != null && <span className="text-xs text-sky-300 font-mono">{r.distance_km} km</span>}
               <EffortBadge effort={r.effort} label={r.effort_label} />
               {r.performance && r.performance.level !== "usual" && (
-                <span className={`text-[11px] font-bold ${PERF_STYLE[r.performance.level]}`}>
+                <span className={`text-xs font-bold ${PERF_STYLE[r.performance.level]}`}>
                   {r.performance.level === "above" ? "▲" : "▼"} {r.performance.label}
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-gray-400 line-clamp-2">{r.reasons.slice(0, 2).join(" ")}</p>
+            <p className="text-xs text-gray-400 line-clamp-2">{r.reasons.slice(0, 2).join(" ")}</p>
           </Link>
         ))}
       </div>

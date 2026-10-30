@@ -1,0 +1,55 @@
+name: Android APK
+
+# Builds an installable debug APK of the Training app (a Capacitor shell around the deployed site).
+# Run it from GitHub: Actions > "Android APK" > Run workflow, then download the "training-apk" artifact.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - capacitor.config.json
+      - capacitor-www/**
+      - public/icons/**
+      - .github/workflows/android-apk.yml
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Capacitor (not part of the web app's dependencies)
+        run: npm install --no-save --no-package-lock --no-audit --no-fund @capacitor/core@7 @capacitor/android@7 @capacitor/cli@7 @capacitor/assets@3
+
+      - name: Create the Android project
+        run: npx cap add android
+
+      - name: App icons
+        run: |
+          mkdir -p assets
+          cp public/icons/icon-512.png assets/icon-only.png
+          cp public/icons/maskable-512.png assets/icon-foreground.png
+          cp public/icons/maskable-512.png assets/icon-background.png
+          npx capacitor-assets generate --android --iconBackgroundColor "#F97316" --splashBackgroundColor "#090B10" || true
+
+      - run: npx cap sync android
+
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: training-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

@@ -953,6 +953,24 @@ export interface ManualSessionInput {
   duration_minutes?: number | null;
   photo_data?: string | null;
   remove_photo?: boolean;
+  /** Re-use the photo of an existing session without uploading it again. */
+  copy_photo_from?: number | null;
+}
+
+/** A session already logged (same category + title) that can be re-used in one tap. */
+export interface ManualTemplate {
+  id: number;
+  category: ManualCategory;
+  category_label: string;
+  emoji: string;
+  title: string;
+  description: string | null;
+  duration_minutes: number | null;
+  start_time: string | null;
+  last_date: string;
+  times_used: number;
+  photo_from: number | null;
+  pinned: boolean;
 }
 
 async function jsonOrThrow(res: Response, fallback: string) {
@@ -960,7 +978,12 @@ async function jsonOrThrow(res: Response, fallback: string) {
     let detail = fallback;
     try {
       const body = await res.json();
-      if (typeof body?.detail === "string") detail = body.detail;
+      const d = body?.detail;
+      if (typeof d === "string") detail = d;
+      else if (Array.isArray(d) && d.length) {
+        // FastAPI validation errors (422): [{loc: [...], msg: "..."}]
+        detail = d.map((e: { loc?: unknown[]; msg?: string }) => `${(e.loc || []).slice(1).join(".")} ${e.msg || ""}`.trim()).join("; ");
+      }
     } catch {}
     throw new Error(detail);
   }
@@ -970,6 +993,41 @@ async function jsonOrThrow(res: Response, fallback: string) {
 export async function fetchManualSession(id: number | string): Promise<ManualSession> {
   const res = await apiFetch(`${API_BASE}/manual-sessions/${id}`, { cache: "no-store" });
   return jsonOrThrow(res, "Failed to load session");
+}
+
+export async function fetchManualTemplates(): Promise<ManualTemplate[]> {
+  const res = await apiFetch(`${API_BASE}/manual-sessions/templates`, { cache: "no-store" });
+  return jsonOrThrow(res, "Failed to load saved sessions");
+}
+
+export async function pinManualTemplate(category: ManualCategory, title: string, pinned: boolean): Promise<void> {
+  const res = await apiFetch(`${API_BASE}/manual-sessions/templates/pin`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ category, title, pinned }),
+  });
+  await jsonOrThrow(res, "Could not pin it");
+}
+
+export async function renameManualTemplate(category: ManualCategory, title: string, newTitle: string): Promise<void> {
+  const res = await apiFetch(`${API_BASE}/manual-sessions/templates/rename`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ category, title, new_title: newTitle }),
+  });
+  await jsonOrThrow(res, "Could not rename it");
+}
+
+/** Every logged manual session (without photos): used by the "optimize photos" maintenance. */
+export async function fetchManualSessionList(): Promise<ManualSession[]> {
+  const res = await apiFetch(`${API_BASE}/manual-sessions`, { cache: "no-store" });
+  return jsonOrThrow(res, "Failed to load sessions");
+}
+
+/** Server side: moves inline photos to the shared table (identical photos are stored once). */
+export async function optimizeManualPhotos(): Promise<{ moved: number; unique_photos: number; removed_orphans: number }> {
+  const res = await apiFetch(`${API_BASE}/maintenance/optimize-photos`, { method: "POST" });
+  return jsonOrThrow(res, "Could not optimize the photos");
 }
 
 export async function createManualSession(input: ManualSessionInput): Promise<ManualSession> {
@@ -995,8 +1053,12 @@ export async function deleteManualSession(id: number): Promise<void> {
   await jsonOrThrow(res, "Failed to delete session");
 }
 
-/** Resize + compress a picked photo in the browser so uploads stay small (~150-400 KB). */
-export function compressImage(file: File, maxSide = 1280, quality = 0.78): Promise<string> {
+/**
+ * Resize + compress a picked photo in the browser so it stays small (target ~100 KB; physio
+ * sheets are mostly text, so this still reads fine). Uses WebP when the browser supports it,
+ * JPEG otherwise, lowering the quality and then the size until it fits the budget.
+ */
+export function compressImage(file: Blob, maxSide = 1100, targetBytes = 110_000): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Could not read the image"));
@@ -1004,21 +1066,67 @@ export function compressImage(file: File, maxSide = 1280, quality = 0.78): Promi
       const img = new Image();
       img.onerror = () => reject(new Error("Unsupported image format"));
       img.onload = () => {
-        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-        const w = Math.round(img.width * scale);
-        const h = Math.round(img.height * scale);
         const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
         const ctx = canvas.getContext("2d");
         if (!ctx) return reject(new Error("Canvas not supported"));
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL("image/jpeg", quality));
+        const webp = canvas.toDataURL("image/webp", 0.5).startsWith("data:image/webp");
+        const mime = webp ? "image/webp" : "image/jpeg";
+        // base64 text is ~4/3 of the binary size
+        const fits = (url: string) => (url.length * 3) / 4 <= targetBytes;
+
+        let side = maxSide;
+        let best = "";
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const scale = Math.min(1, side / Math.max(img.width, img.height));
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          ctx.fillStyle = "#ffffff"; // flatten transparency (PNG screenshots)
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          for (const q of [0.72, 0.62, 0.52, 0.42]) {
+            best = canvas.toDataURL(mime, q);
+            if (fits(best)) return resolve(best);
+          }
+          side = Math.round(side * 0.82);
+        }
+        resolve(best);
       };
       img.src = reader.result as string;
     };
     reader.readAsDataURL(file);
   });
+}
+
+/** Re-compress a photo that is already stored (data URL). Returns null when it is already small enough. */
+export async function recompressDataUrl(dataUrl: string, minBytes = 140_000): Promise<string | null> {
+  if ((dataUrl.length * 3) / 4 <= minBytes) return null;
+  const blob = await (await fetch(dataUrl)).blob();
+  const out = await compressImage(blob);
+  return out.length < dataUrl.length * 0.9 ? out : null;
+}
+
+// ---------------------------------------------------------------------------
+// Gym rotation order (Settings)
+// ---------------------------------------------------------------------------
+export interface RotationSplit {
+  key: string;
+  label: string;
+  short: string;
+  emoji: string;
+}
+
+export async function fetchRotation(): Promise<{ rotation: string[]; available: RotationSplit[] }> {
+  const res = await apiFetch(`${API_BASE}/settings/rotation`, { cache: "no-store" });
+  return jsonOrThrow(res, "Failed to load the rotation");
+}
+
+export async function saveRotation(rotation: string[]): Promise<string[]> {
+  const res = await apiFetch(`${API_BASE}/settings/rotation`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rotation }),
+  });
+  return (await jsonOrThrow(res, "Could not save the rotation")).rotation;
 }
 
 // ---------------------------------------------------------------------------

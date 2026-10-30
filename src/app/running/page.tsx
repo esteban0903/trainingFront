@@ -200,27 +200,27 @@ function RunningAnalyticsContent() {
   if (loading) {
     return (
       <div className="space-y-8 animate-fadeIn max-w-7xl mx-auto">
-        <div className="h-20 bg-[#12151D] rounded-3xl animate-pulse border border-white/5" />
+        <div className="h-20 bg-surface rounded-2xl animate-pulse border border-line" />
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {[...Array(10)].map((_, i) => (
-            <div key={i} className="h-28 bg-[#12151D] rounded-2xl animate-pulse border border-white/5" />
+            <div key={i} className="h-28 bg-surface rounded-xl animate-pulse border border-line" />
           ))}
         </div>
-        <div className="h-72 bg-[#12151D] rounded-3xl animate-pulse border border-white/5" />
-        <div className="h-96 bg-[#12151D] rounded-3xl animate-pulse border border-white/5" />
+        <div className="h-72 bg-surface rounded-2xl animate-pulse border border-line" />
+        <div className="h-96 bg-surface rounded-2xl animate-pulse border border-line" />
       </div>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="p-12 text-center bg-[#12151D] rounded-3xl border border-white/10 max-w-2xl mx-auto">
+      <div className="p-12 text-center bg-surface rounded-2xl border border-line-strong max-w-2xl mx-auto">
         <AlertTriangle className="w-10 h-10 text-rose-400 mx-auto mb-4" />
         <h2 className="text-xl font-bold text-white mb-2">Error Loading Running Analytics</h2>
         <p className="text-gray-400 text-sm mb-6">{error || "No data received."}</p>
         <button
           onClick={() => window.location.reload()}
-          className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black text-xs font-bold transition-all"
+          className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-black text-xs font-bold transition-all"
         >
           Retry
         </button>
@@ -265,35 +265,29 @@ function RunningAnalyticsContent() {
   );
 
   return (
-    <div className="space-y-8 animate-fadeIn max-w-7xl mx-auto pb-12">
+    <div className="space-y-8 animate-fadeIn pb-6">
       {/* 1. HEADER & OVERVIEW */}
-      <div className="bg-[#12151D] p-6 sm:p-8 rounded-3xl border border-white/5 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-surface p-6 sm:p-8 rounded-2xl border border-line shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-          <div className="flex flex-wrap items-center gap-2 mb-2">
-            <span className="text-xs font-black px-3 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase tracking-wider flex items-center gap-1.5">
-              <Footprints className="w-3.5 h-3.5" />
-              Running Analytics
-            </span>
-            <span className="text-xs text-gray-400 font-medium">
-              Coach & Performance Hub • {data.summary.total_runs} runs
-            </span>
-          </div>
-
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
-            Running Performance & Workload
-          </h1>
-
-          <p className="text-xs text-gray-400 mt-2 max-w-2xl leading-relaxed">
-            Comprehensive physiological analysis for your coach: tap any distance bracket (3K, 4K, 5K...) to open the ranked pop-up comparison, and monitor weekly & monthly workload overload alerts based on the 10% rule.
+          <p className="eyebrow mb-1.5 flex items-center gap-1.5">
+            <Footprints className="h-3.5 w-3.5" />
+            Running · {data.summary.total_runs} runs
           </p>
-          <Link href="/runs" className="inline-block mt-2 text-xs font-bold text-orange-300 hover:text-orange-200">
+
+          <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Running analytics</h1>
+
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-gray-400">
+            Your performance and weekly workload. Tap a distance (3K, 4K, 5K…) to compare your best efforts, and watch the
+            weekly and monthly load alerts based on the 10% rule.
+          </p>
+          <Link href="/runs" className="btn-secondary btn-sm mt-3">
             Plan your running days →
           </Link>
         </div>
 
         {/* Coach Status Badge */}
-        <div className="bg-[#0A0C10] p-4 rounded-2xl border border-white/5 shrink-0 min-w-[240px]">
-          <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block mb-1.5">
+        <div className="bg-canvas p-4 rounded-xl border border-line shrink-0 min-w-[240px]">
+          <span className="text-xs text-gray-400 font-bold uppercase tracking-wider block mb-1.5">
             Coach Overload Assessment
           </span>
           <div className="flex items-center gap-2">
@@ -301,10 +295,10 @@ function RunningAnalyticsContent() {
               <>
                 <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
                 <div>
-                  <span className="text-sm font-black text-emerald-400 block leading-tight">
+                  <span className="text-sm font-bold text-emerald-400 block leading-tight">
                     Balanced Load
                   </span>
-                  <span className="text-[11px] text-gray-400">Low injury risk (≤ 10% surges)</span>
+                  <span className="text-xs text-gray-400">Low injury risk (≤ 10% surges)</span>
                 </div>
               </>
             )}
@@ -312,10 +306,10 @@ function RunningAnalyticsContent() {
               <>
                 <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
                 <div>
-                  <span className="text-sm font-black text-amber-400 block leading-tight">
+                  <span className="text-sm font-bold text-amber-400 block leading-tight">
                     Moderate Overload
                   </span>
-                  <span className="text-[11px] text-gray-400">10-20% weekly increase noted</span>
+                  <span className="text-xs text-gray-400">10-20% weekly increase noted</span>
                 </div>
               </>
             )}
@@ -323,10 +317,10 @@ function RunningAnalyticsContent() {
               <>
                 <ShieldAlert className="w-5 h-5 text-rose-400 shrink-0" />
                 <div>
-                  <span className="text-sm font-black text-rose-400 block leading-tight">
+                  <span className="text-sm font-bold text-rose-400 block leading-tight">
                     High Injury Risk
                   </span>
-                  <span className="text-[11px] text-gray-400">&gt;20% consecutive spikes</span>
+                  <span className="text-xs text-gray-400">&gt;20% consecutive spikes</span>
                 </div>
               </>
             )}
@@ -340,103 +334,103 @@ function RunningAnalyticsContent() {
       {/* 2. SUMMARY STATS TILES */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
         {/* Total Mileage */}
-        <div className="bg-[#12151D] p-4 rounded-2xl border border-white/5 shadow-md flex flex-col justify-between">
+        <div className="bg-surface p-4 rounded-xl border border-line shadow-md flex flex-col justify-between">
           <div className="flex items-center justify-between text-gray-400 text-xs font-semibold">
             <span>Total Distance</span>
             <Footprints className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="mt-3">
-            <span className="text-2xl font-black text-white">
+            <span className="text-2xl font-bold text-white">
               {summary.total_distance_km} <span className="text-sm font-normal text-emerald-400">km</span>
             </span>
-            <span className="text-[11px] text-gray-400 block mt-0.5">
+            <span className="text-xs text-gray-400 block mt-0.5">
               across {summary.total_runs} runs
             </span>
           </div>
         </div>
 
         {/* Total Time */}
-        <div className="bg-[#12151D] p-4 rounded-2xl border border-white/5 shadow-md flex flex-col justify-between">
+        <div className="bg-surface p-4 rounded-xl border border-line shadow-md flex flex-col justify-between">
           <div className="flex items-center justify-between text-gray-400 text-xs font-semibold">
             <span>Active Time</span>
-            <Clock className="w-4 h-4 text-cyan-400" />
+            <Clock className="w-4 h-4 text-sky-400" />
           </div>
           <div className="mt-3">
-            <span className="text-2xl font-black text-white">
-              {summary.total_duration_hours} <span className="text-sm font-normal text-cyan-300">hrs</span>
+            <span className="text-2xl font-bold text-white">
+              {summary.total_duration_hours} <span className="text-sm font-normal text-sky-300">hrs</span>
             </span>
-            <span className="text-[11px] text-gray-400 block mt-0.5">
+            <span className="text-xs text-gray-400 block mt-0.5">
               {(summary.total_calories || 0).toLocaleString()} kcal
             </span>
           </div>
         </div>
 
         {/* All-Time Best Pace */}
-        <div className="bg-[#12151D] p-4 rounded-2xl border border-white/5 shadow-md flex flex-col justify-between">
+        <div className="bg-surface p-4 rounded-xl border border-line shadow-md flex flex-col justify-between">
           <div className="flex items-center justify-between text-gray-400 text-xs font-semibold">
             <span>Fastest Pace</span>
             <Zap className="w-4 h-4 text-yellow-400" />
           </div>
           <div className="mt-3">
-            <span className="text-xl sm:text-2xl font-black text-white">
+            <span className="text-xl sm:text-2xl font-bold text-white">
               {summary.all_time_best_pace || "-:--"}
             </span>
             {summary.all_time_best_pace_activity_id ? (
               <Link
                 href={`/activities/${summary.all_time_best_pace_activity_id}?from=running`}
-                className="text-[11px] text-cyan-400 hover:underline block mt-0.5 truncate"
+                className="text-xs text-sky-400 hover:underline block mt-0.5 truncate"
               >
                 View record run →
               </Link>
             ) : (
-              <span className="text-[11px] text-gray-500 block mt-0.5">all-time record</span>
+              <span className="text-xs text-gray-400 block mt-0.5">all-time record</span>
             )}
           </div>
         </div>
 
         {/* Longest Single Run */}
-        <div className="bg-[#12151D] p-4 rounded-2xl border border-white/5 shadow-md flex flex-col justify-between">
+        <div className="bg-surface p-4 rounded-xl border border-line shadow-md flex flex-col justify-between">
           <div className="flex items-center justify-between text-gray-400 text-xs font-semibold">
             <span>Longest Run</span>
             <Trophy className="w-4 h-4 text-orange-400" />
           </div>
           <div className="mt-3">
-            <span className="text-2xl font-black text-white">
+            <span className="text-2xl font-bold text-white">
               {summary.longest_run_km} <span className="text-sm font-normal text-orange-300">km</span>
             </span>
-            <span className="text-[11px] text-gray-400 block mt-0.5 truncate">
+            <span className="text-xs text-gray-400 block mt-0.5 truncate">
               {summary.longest_run_date || "single session"}
             </span>
           </div>
         </div>
 
         {/* Peak Weekly Mileage */}
-        <div className="bg-[#12151D] p-4 rounded-2xl border border-white/5 shadow-md flex flex-col justify-between">
+        <div className="bg-surface p-4 rounded-xl border border-line shadow-md flex flex-col justify-between">
           <div className="flex items-center justify-between text-gray-400 text-xs font-semibold">
             <span>Peak Week</span>
             <TrendingUp className="w-4 h-4 text-purple-400" />
           </div>
           <div className="mt-3">
-            <span className="text-2xl font-black text-white">
+            <span className="text-2xl font-bold text-white">
               {summary.peak_weekly_km} <span className="text-sm font-normal text-purple-300">km</span>
             </span>
-            <span className="text-[11px] text-gray-400 block mt-0.5 truncate">
+            <span className="text-xs text-gray-400 block mt-0.5 truncate">
               {summary.peak_week_label || "single week"}
             </span>
           </div>
         </div>
 
         {/* Peak Monthly Mileage */}
-        <div className="bg-[#12151D] p-4 rounded-2xl border border-white/5 shadow-md flex flex-col justify-between">
+        <div className="bg-surface p-4 rounded-xl border border-line shadow-md flex flex-col justify-between">
           <div className="flex items-center justify-between text-gray-400 text-xs font-semibold">
             <span>Peak Month</span>
             <Calendar className="w-4 h-4 text-rose-400" />
           </div>
           <div className="mt-3">
-            <span className="text-2xl font-black text-white">
+            <span className="text-2xl font-bold text-white">
               {summary.peak_monthly_km} <span className="text-sm font-normal text-rose-300">km</span>
             </span>
-            <span className="text-[11px] text-gray-400 block mt-0.5 truncate">
+            <span className="text-xs text-gray-400 block mt-0.5 truncate">
               {summary.peak_month_label || "single month"}
             </span>
           </div>
@@ -463,49 +457,49 @@ function RunningAnalyticsContent() {
             <div
               key={b.bracket}
               onClick={() => openBracketModal(b)}
-              className="p-3.5 rounded-2xl border border-white/10 hover:border-cyan-500/50 bg-[#12151D] hover:bg-[#151A26] transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between hover:scale-[1.02] active:scale-95 shadow-md group"
+              className="p-3.5 rounded-xl border border-line-strong hover:border-sky-500/50 bg-surface hover:bg-surface-2 transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between hover:scale-[1.02] active:scale-95 shadow-md group"
             >
               <div>
                 {/* Card Header: Bracket Name & Session Count */}
-                <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/5">
-                  <span className="text-sm font-black text-white flex items-center gap-1">
-                    <span className="text-cyan-400">⚡</span>
+                <div className="flex items-center justify-between pb-2 mb-2 border-b border-line">
+                  <span className="text-sm font-bold text-white flex items-center gap-1">
+                    <span className="text-sky-400">⚡</span>
                     <span>{b.bracket}</span>
                   </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-gray-300 border border-white/10 group-hover:border-cyan-500/30 group-hover:text-cyan-300 transition-colors">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white/5 text-gray-300 border border-line-strong group-hover:border-sky-500/30 group-hover:text-sky-300 transition-colors">
                     {b.runs_count} {b.runs_count === 1 ? "run" : "runs"}
                   </span>
                 </div>
 
                 {/* PR Best Time & Pace */}
                 <div className="mb-2">
-                  <span className="text-[9px] text-gray-400 uppercase font-semibold tracking-wider block">
+                  <span className="text-xs text-gray-400 uppercase font-semibold tracking-wider block">
                     Best Time (PR)
                   </span>
                   <div className="flex items-baseline gap-1.5 mt-0.5">
-                    <span className="text-lg sm:text-xl font-black text-yellow-400">
+                    <span className="text-lg sm:text-xl font-bold text-yellow-400">
                       {b.best_time_formatted}
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono font-semibold text-cyan-300 block">
+                  <span className="text-xs font-mono font-semibold text-sky-300 block">
                     @ {b.best_pace_formatted}
                   </span>
-                  <span className="text-[9px] text-gray-500 block truncate mt-0.5">
+                  <span className="text-xs text-gray-400 block truncate mt-0.5">
                     {b.best_time_date}
                   </span>
                 </div>
 
                 {/* Secondary Metrics: Avg HR & Volume */}
-                <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-white/5 text-center">
+                <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-line text-center">
                   <div>
-                    <span className="text-[8px] text-gray-400 uppercase block">Avg HR</span>
+                    <span className="text-xs text-gray-400 uppercase block">Avg HR</span>
                     <span className="text-xs font-bold text-rose-300 flex items-center justify-center gap-0.5 mt-0.5">
                       <Heart className="w-2.5 h-2.5 text-rose-400 inline" />
                       {b.average_hr || "-"}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[8px] text-gray-400 uppercase block">Total</span>
+                    <span className="text-xs text-gray-400 uppercase block">Total</span>
                     <span className="text-xs font-bold text-emerald-300 mt-0.5 block">
                       {b.total_km}k
                     </span>
@@ -514,7 +508,7 @@ function RunningAnalyticsContent() {
               </div>
 
               {/* View Pop-up Indicator */}
-              <div className="mt-3 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-cyan-400 font-bold group-hover:text-cyan-300">
+              <div className="mt-3 pt-2 border-t border-line flex items-center justify-between text-xs text-sky-400 font-bold group-hover:text-sky-300">
                 <span>View {b.runs_count} runs</span>
                 <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
               </div>
@@ -531,21 +525,21 @@ function RunningAnalyticsContent() {
         >
           {/* Modal Container */}
           <div
-            className="bg-[#12151D] border border-cyan-500/40 rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-scaleUp"
+            className="bg-surface border border-sky-500/40 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-scaleUp"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="p-4 sm:p-6 border-b border-white/10 flex items-start justify-between gap-4 bg-[#0A0C10]">
+            <div className="p-4 sm:p-6 border-b border-line-strong flex items-start justify-between gap-4 bg-canvas">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-400 flex items-center justify-center shrink-0">
                   <Trophy className="w-5 h-5 text-yellow-400" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-lg sm:text-xl font-black text-white">
+                    <h3 className="text-lg sm:text-xl font-bold text-white">
                       {modalBracket.bracket} Category
                     </h3>
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">
                       {modalBracket.runs_count} {modalBracket.runs_count === 1 ? "Run" : "Runs"}
                     </span>
                   </div>
@@ -558,7 +552,7 @@ function RunningAnalyticsContent() {
               {/* Close Button */}
               <button
                 onClick={closeBracketModal}
-                className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10 transition-colors"
+                className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-line-strong transition-colors"
                 title="Close (Esc)"
               >
                 <X className="w-5 h-5" />
@@ -579,7 +573,7 @@ function RunningAnalyticsContent() {
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 border-t border-white/5 bg-[#0A0C10] flex items-center justify-between text-xs text-gray-400">
+            <div className="p-4 border-t border-line bg-canvas flex items-center justify-between text-xs text-gray-400">
               <span>Showing all {modalBracket.runs_count} runs in {modalBracket.bracket}</span>
               <button
                 onClick={closeBracketModal}
@@ -593,8 +587,8 @@ function RunningAnalyticsContent() {
       )}
 
       {/* 4. TRAINING LOAD & WORKLOAD PROGRESSION (WEEKLY & MONTHLY) */}
-      <div className="bg-[#12151D] p-5 sm:p-7 rounded-3xl border border-white/10 shadow-xl space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/5">
+      <div className="bg-surface p-5 sm:p-7 rounded-2xl border border-line-strong shadow-xl space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
           <div>
             <div className="flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-emerald-400" />
@@ -608,12 +602,12 @@ function RunningAnalyticsContent() {
           </div>
 
           {/* View Toggle */}
-          <div className="flex items-center gap-1 bg-[#0A0C10] p-1 rounded-xl border border-white/10 self-start sm:self-auto">
+          <div className="flex items-center gap-1 bg-canvas p-1 rounded-xl border border-line-strong self-start sm:self-auto">
             <button
               onClick={() => setActiveTab("weekly")}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 activeTab === "weekly"
-                  ? "bg-emerald-500 text-black shadow-md font-black"
+                  ? "bg-emerald-500 text-black shadow-md font-bold"
                   : "text-gray-400 hover:text-white"
               }`}
             >
@@ -623,7 +617,7 @@ function RunningAnalyticsContent() {
               onClick={() => setActiveTab("monthly")}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 activeTab === "monthly"
-                  ? "bg-emerald-500 text-black shadow-md font-black"
+                  ? "bg-emerald-500 text-black shadow-md font-bold"
                   : "text-gray-400 hover:text-white"
               }`}
             >
@@ -636,14 +630,14 @@ function RunningAnalyticsContent() {
         {activeTab === "weekly" && (
           <div className="space-y-4">
             {/* Month Filter Selector Pills */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0A0C10] p-3 rounded-2xl border border-white/5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-canvas p-3 rounded-xl border border-line">
               <div className="flex items-center gap-2">
-                <Filter className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <Filter className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                 <span className="text-xs font-bold text-gray-300">Filter by Month(s):</span>
                 {selectedMonths.length > 0 && (
                   <button
                     onClick={clearMonths}
-                    className="text-[10px] text-cyan-400 hover:underline font-semibold ml-2"
+                    className="text-xs text-sky-400 hover:underline font-semibold ml-2"
                   >
                     Clear ({selectedMonths.length} active)
                   </button>
@@ -653,10 +647,10 @@ function RunningAnalyticsContent() {
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-thin">
                 <button
                   onClick={clearMonths}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
                     selectedMonths.length === 0
                       ? "bg-emerald-500 text-black shadow"
-                      : "bg-white/5 text-gray-400 hover:text-white border border-white/5"
+                      : "bg-white/5 text-gray-400 hover:text-white border border-line"
                   }`}
                 >
                   All Months
@@ -667,10 +661,10 @@ function RunningAnalyticsContent() {
                     <button
                       key={m.key}
                       onClick={() => toggleMonth(m.key)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
                         isChecked
-                          ? "bg-cyan-500 text-black shadow font-black"
-                          : "bg-white/5 text-gray-400 hover:text-white border border-white/5"
+                          ? "bg-sky-500 text-black shadow font-bold"
+                          : "bg-white/5 text-gray-400 hover:text-white border border-line"
                       }`}
                     >
                       {m.label}
@@ -686,13 +680,13 @@ function RunningAnalyticsContent() {
                 Showing {filteredWeeks.length} weeks (km/week){selectedMonths.length > 0 ? ` for selected months` : ` (recent window)`}:
               </span>
               <div className="flex items-center gap-3">
-                <span className="flex items-center gap-1 text-[11px]">
+                <span className="flex items-center gap-1 text-xs">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> Safe (≤ 10%)
                 </span>
-                <span className="flex items-center gap-1 text-[11px]">
+                <span className="flex items-center gap-1 text-xs">
                   <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" /> Moderate (+10-20%)
                 </span>
-                <span className="flex items-center gap-1 text-[11px]">
+                <span className="flex items-center gap-1 text-xs">
                   <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" /> Overload Surge (&gt;20%)
                 </span>
               </div>
@@ -739,8 +733,8 @@ function RunningAnalyticsContent() {
             </div>
 
             {/* Coach Insight Box */}
-            <div className="p-4 rounded-2xl bg-[#0E1118] border border-white/5 flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-cyan-500/10 text-cyan-400 shrink-0 mt-0.5">
+            <div className="p-4 rounded-xl bg-canvas-2 border border-line flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-sky-500/10 text-sky-400 shrink-0 mt-0.5">
                 <Zap className="w-4 h-4" />
               </div>
               <div className="text-xs text-gray-300 leading-relaxed">
@@ -754,19 +748,19 @@ function RunningAnalyticsContent() {
         {activeTab === "monthly" && (
           <div className="space-y-6">
             {/* Year Filter Buttons */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0A0C10] p-3 rounded-2xl border border-white/5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-canvas p-3 rounded-xl border border-line">
               <div className="flex items-center gap-2">
-                <Calendar className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <Calendar className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                 <span className="text-xs font-bold text-gray-300">Filter by Year:</span>
               </div>
 
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
                 <button
                   onClick={() => setSelectedYear("ALL")}
-                  className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
                     selectedYear === "ALL"
-                      ? "bg-emerald-500 text-black shadow font-black"
-                      : "bg-white/5 text-gray-400 hover:text-white border border-white/5"
+                      ? "bg-emerald-500 text-black shadow font-bold"
+                      : "bg-white/5 text-gray-400 hover:text-white border border-line"
                   }`}
                 >
                   All Years
@@ -775,10 +769,10 @@ function RunningAnalyticsContent() {
                   <button
                     key={yr}
                     onClick={() => setSelectedYear(yr)}
-                    className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
                       selectedYear === yr
-                        ? "bg-cyan-500 text-black shadow font-black"
-                        : "bg-white/5 text-gray-400 hover:text-white border border-white/5"
+                        ? "bg-sky-500 text-black shadow font-bold"
+                        : "bg-white/5 text-gray-400 hover:text-white border border-line"
                     }`}
                   >
                     {yr}
@@ -831,14 +825,14 @@ function RunningAnalyticsContent() {
               {[...filteredMonths].reverse().map((m) => (
                 <div
                   key={m.month_key}
-                  className="grid grid-cols-[1fr_auto] sm:grid-cols-[160px_1fr_auto] items-center gap-x-3 gap-y-1 rounded-2xl bg-[#0A0C10] border border-white/5 px-3 py-2.5"
+                  className="grid grid-cols-[1fr_auto] sm:grid-cols-[160px_1fr_auto] items-center gap-x-3 gap-y-1 rounded-xl bg-canvas border border-line px-3 py-2.5"
                 >
                   <span className="text-sm font-bold text-white">{m.month_label}</span>
-                  <span className="text-base font-black text-emerald-400 text-right sm:order-last">{m.distance_km} km</span>
-                  <span className="col-span-2 sm:col-span-1 text-[11px] text-gray-400 flex flex-wrap gap-x-3">
+                  <span className="text-base font-bold text-emerald-400 text-right sm:order-last">{m.distance_km} km</span>
+                  <span className="col-span-2 sm:col-span-1 text-xs text-gray-400 flex flex-wrap gap-x-3">
                     <span>{m.runs_count} runs</span>
                     <span>{m.total_hours} h</span>
-                    <span className="text-cyan-300 font-mono">{m.avg_pace_formatted}</span>
+                    <span className="text-sky-300 font-mono">{m.avg_pace_formatted}</span>
                     {m.average_hr ? <span className="text-rose-300 font-mono">♥ {m.average_hr}</span> : null}
                   </span>
                 </div>
@@ -853,7 +847,7 @@ function RunningAnalyticsContent() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-              <Clock className="w-5 h-5 text-cyan-400" />
+              <Clock className="w-5 h-5 text-sky-400" />
               <span>Running Session Log ({filteredHistory.length} sessions)</span>
             </h2>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -866,10 +860,10 @@ function RunningAnalyticsContent() {
             <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
               <button
                 onClick={() => setSelectedBracket("ALL")}
-                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition-all ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
                   selectedBracket === "ALL"
-                    ? "bg-cyan-500 text-black shadow"
-                    : "bg-[#12151D] text-gray-400 hover:text-white border border-white/5"
+                    ? "bg-sky-500 text-black shadow"
+                    : "bg-surface text-gray-400 hover:text-white border border-line"
                 }`}
               >
                 All Distances
@@ -878,10 +872,10 @@ function RunningAnalyticsContent() {
                 <button
                   key={b.bracket}
                   onClick={() => setSelectedBracket(b.bracket)}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition-all ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
                     selectedBracket === b.bracket
-                      ? "bg-cyan-500 text-black shadow font-black"
-                      : "bg-[#12151D] text-gray-400 hover:text-white border border-white/5"
+                      ? "bg-sky-500 text-black shadow font-bold"
+                      : "bg-surface text-gray-400 hover:text-white border border-line"
                   }`}
                 >
                   {b.bracket}
@@ -890,7 +884,7 @@ function RunningAnalyticsContent() {
             </div>
 
             {/* Search Input */}
-            <div className="flex items-center gap-2 bg-[#12151D] px-3 py-1.5 rounded-xl border border-white/10 w-full sm:w-48">
+            <div className="flex items-center gap-2 bg-surface px-3 py-1.5 rounded-xl border border-line-strong w-full sm:w-48">
               <Search className="w-3.5 h-3.5 text-gray-400 shrink-0" />
               <input
                 type="text"
@@ -904,10 +898,10 @@ function RunningAnalyticsContent() {
         </div>
 
         {/* Run cards (mobile friendly, no horizontal scrolling) */}
-        <div className="bg-[#12151D] rounded-3xl border border-white/10 shadow-xl overflow-hidden">
+        <div className="bg-surface rounded-2xl border border-line-strong shadow-xl overflow-hidden">
           <div className="p-2.5 sm:p-4 space-y-2">
             {paginatedHistory.length === 0 && (
-              <div className="py-10 text-center text-sm text-gray-500">No runs match these filters.</div>
+              <div className="py-10 text-center text-sm text-gray-400">No runs match these filters.</div>
             )}
             {paginatedHistory.map((run) => (
               <RunCard
@@ -920,7 +914,7 @@ function RunningAnalyticsContent() {
 
           {/* Pagination Controls */}
           {totalPages > 1 && (
-            <div className="p-3 sm:p-4 border-t border-white/5 bg-[#0A0C10] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-gray-400">
+            <div className="p-3 sm:p-4 border-t border-line bg-canvas flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-gray-400">
               <div>
                 Showing{" "}
                 <strong className="text-white">
@@ -934,7 +928,7 @@ function RunningAnalyticsContent() {
                 <button
                   disabled={currentPage === 1}
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 disabled:opacity-40 disabled:hover:bg-white/5 border border-white/5 transition-all"
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 disabled:opacity-40 disabled:hover:bg-white/5 border border-line transition-all"
                   title="Previous Page"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -955,8 +949,8 @@ function RunningAnalyticsContent() {
                           onClick={() => setCurrentPage(pageNum)}
                           className={`w-7 h-7 rounded-lg text-xs font-bold transition-all ${
                             currentPage === pageNum
-                              ? "bg-cyan-500 text-black shadow font-black"
-                              : "bg-white/5 text-gray-400 hover:text-white border border-white/5"
+                              ? "bg-sky-500 text-black shadow font-bold"
+                              : "bg-white/5 text-gray-400 hover:text-white border border-line"
                           }`}
                         >
                           {pageNum}
@@ -968,7 +962,7 @@ function RunningAnalyticsContent() {
                       (pageNum === currentPage + 2 && pageNum < totalPages)
                     ) {
                       return (
-                        <span key={pageNum} className="text-gray-600 px-1 text-xs">
+                        <span key={pageNum} className="text-gray-500 px-1 text-xs">
                           ...
                         </span>
                       );
@@ -980,7 +974,7 @@ function RunningAnalyticsContent() {
                 <button
                   disabled={currentPage === totalPages}
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 disabled:opacity-40 disabled:hover:bg-white/5 border border-white/5 transition-all"
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 disabled:opacity-40 disabled:hover:bg-white/5 border border-line transition-all"
                   title="Next Page"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -995,7 +989,7 @@ function RunningAnalyticsContent() {
 }
 
 function hrTone(hr: number | null) {
-  if (!hr) return "text-gray-500";
+  if (!hr) return "text-gray-400";
   if (hr >= 170) return "text-rose-300";
   if (hr >= 150) return "text-amber-300";
   return "text-emerald-300";
@@ -1017,14 +1011,14 @@ function RunCard({
   return (
     <Link
       href={href}
-      className={`block rounded-2xl border px-3 py-2.5 sm:px-4 sm:py-3 transition-colors active:bg-white/10 ${
-        isPr ? "bg-yellow-500/[0.07] border-yellow-500/30" : "bg-[#0A0C10] border-white/5 hover:border-white/15"
+      className={`block rounded-xl border px-3 py-2.5 sm:px-4 sm:py-3 transition-colors active:bg-white/10 ${
+        isPr ? "bg-yellow-500/[0.07] border-yellow-500/30" : "bg-canvas border-line hover:border-white/15"
       }`}
     >
       <div className="flex items-center gap-2">
         {rank !== undefined && (
           <span
-            className={`shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded-md ${
+            className={`shrink-0 text-xs font-bold px-1.5 py-0.5 rounded-md ${
               isPr ? "bg-yellow-500/20 text-yellow-300" : "bg-white/5 text-gray-400"
             }`}
           >
@@ -1033,23 +1027,23 @@ function RunCard({
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-gray-400">
+            <span className="text-xs font-semibold text-gray-400">
               {weekday} {run.date_formatted}
             </span>
             {run.distance_bracket && (
-              <span className="text-[9px] font-bold text-cyan-300 bg-cyan-500/10 px-1.5 rounded border border-cyan-500/20">
+              <span className="text-xs font-bold text-sky-300 bg-sky-500/10 px-1.5 rounded border border-sky-500/20">
                 {run.distance_bracket}
               </span>
             )}
           </div>
           <span className="block text-sm font-bold text-white truncate">{run.name}</span>
         </div>
-        <ChevronRight className="w-4 h-4 text-gray-600 shrink-0" />
+        <ChevronRight className="w-4 h-4 text-gray-500 shrink-0" />
       </div>
       <div className="grid grid-cols-4 gap-1 mt-2">
         <Metric value={`${run.distance_km}`} unit="km" tone="text-emerald-400" />
         <Metric value={run.duration_formatted} unit="time" tone="text-white" />
-        <Metric value={run.pace_formatted.replace(" /km", "")} unit="/km" tone="text-cyan-300" />
+        <Metric value={run.pace_formatted.replace(" /km", "")} unit="/km" tone="text-sky-300" />
         <Metric value={run.average_hr ? `${run.average_hr}` : "—"} unit="bpm" tone={hrTone(run.average_hr)} />
       </div>
     </Link>
@@ -1059,8 +1053,8 @@ function RunCard({
 function Metric({ value, unit, tone }: { value: string; unit: string; tone: string }) {
   return (
     <div className="min-w-0">
-      <span className={`block text-sm sm:text-base font-black font-mono leading-tight truncate ${tone}`}>{value}</span>
-      <span className="block text-[9px] uppercase tracking-wider text-gray-500">{unit}</span>
+      <span className={`block text-sm sm:text-base font-bold font-mono leading-tight truncate ${tone}`}>{value}</span>
+      <span className="block text-xs uppercase tracking-wider text-gray-400">{unit}</span>
     </div>
   );
 }
@@ -1070,13 +1064,13 @@ export default function RunningAnalyticsPage() {
     <Suspense
       fallback={
         <div className="space-y-8 animate-fadeIn max-w-7xl mx-auto">
-          <div className="h-20 bg-[#12151D] rounded-3xl animate-pulse border border-white/5" />
+          <div className="h-20 bg-surface rounded-2xl animate-pulse border border-line" />
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {[...Array(10)].map((_, i) => (
-              <div key={i} className="h-28 bg-[#12151D] rounded-2xl animate-pulse border border-white/5" />
+              <div key={i} className="h-28 bg-surface rounded-xl animate-pulse border border-line" />
             ))}
           </div>
-          <div className="h-72 bg-[#12151D] rounded-3xl animate-pulse border border-white/5" />
+          <div className="h-72 bg-surface rounded-2xl animate-pulse border border-line" />
         </div>
       }
     >

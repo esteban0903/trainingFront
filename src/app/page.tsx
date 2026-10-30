@@ -4,21 +4,17 @@ import { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowRight,
+  Calendar as CalendarIcon,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
-  Calendar as CalendarIcon,
-  Flame,
   Clock,
   Dumbbell,
-  Trophy,
+  Flame,
   Activity as ActivityIcon,
-  ArrowRight,
-  Zap,
-  RotateCcw,
-  CalendarDays,
-  Filter,
-  RefreshCw,
   Plus,
+  RefreshCw,
   Sparkles,
 } from "lucide-react";
 import {
@@ -34,6 +30,7 @@ import {
 import ManualSessionModal from "@/components/ManualSessionModal";
 import { useOwner } from "@/lib/owner";
 import { VisitorWelcome } from "@/components/OwnerAccess";
+import { ErrorState, PageHeader, Segmented, Skeleton, StatCard, cx } from "@/components/ui";
 
 const SPLIT_EMOJI: Record<string, string> = {
   chest: "🏋️",
@@ -46,8 +43,9 @@ const SPLIT_EMOJI: Record<string, string> = {
 };
 
 type CalendarFilter = "all" | "running" | "gym" | "manual";
+type ViewMode = "week" | "month";
 
-/** Month chips from Jul 2025 to the current month (date = first Monday, so week view lands inside the month). */
+/** Month options from Jul 2025 to the current month (date = first Monday, so week view lands inside the month). */
 function buildMonthChips() {
   const chips: { label: string; date: string; monthKey: string }[] = [];
   const now = new Date();
@@ -56,7 +54,7 @@ function buildMonthChips() {
     const firstMonday = new Date(cursor);
     while (firstMonday.getDay() !== 1) firstMonday.setDate(firstMonday.getDate() + 1);
     chips.push({
-      label: cursor.toLocaleDateString("en-US", { month: "short", year: "numeric" }),
+      label: cursor.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
       date: localISODate(firstMonday),
       monthKey: `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}`,
     });
@@ -67,13 +65,21 @@ function buildMonthChips() {
 
 const HISTORICAL_MONTHS = buildMonthChips();
 
+/* Colour per kind of activity: gym = orange, run = sky, therapy = violet */
+const KIND = {
+  run: "border-sky-400/25 bg-sky-500/10 hover:bg-sky-500/15 text-sky-200",
+  gym: "border-orange-400/25 bg-orange-500/10 hover:bg-orange-500/15 text-orange-200",
+  manual: "border-violet-400/25 bg-violet-500/10 hover:bg-violet-500/15 text-violet-200",
+  planned: "border-dashed border-sky-400/40 bg-sky-500/[0.04] hover:bg-sky-500/10 text-sky-200",
+};
+
 function DashboardContent() {
   const searchParams = useSearchParams();
   const queryDate = searchParams.get("date");
-  const queryView = searchParams.get("view") as "week" | "month" | null;
+  const queryView = searchParams.get("view") as ViewMode | null;
   const queryFilter = searchParams.get("type") as CalendarFilter | null;
 
-  const [viewMode, setViewMode] = useState<"week" | "month">(queryView || "week");
+  const [viewMode, setViewMode] = useState<ViewMode>(queryView || "week");
   const [activityFilter, setActivityFilter] = useState<CalendarFilter>(queryFilter || "all");
   const [selectedDate, setSelectedDate] = useState<string | undefined>(queryDate || undefined);
 
@@ -99,14 +105,14 @@ function DashboardContent() {
       setSyncing(true);
       await triggerGarminSync();
       await loadData(selectedDate, viewMode, activityFilter);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Sync error:", err);
     } finally {
       setSyncing(false);
     }
   };
 
-  const loadData = async (dateStr?: string, view?: "week" | "month", filter?: CalendarFilter) => {
+  const loadData = async (dateStr?: string, view?: ViewMode, filter?: CalendarFilter) => {
     try {
       setLoading(true);
       setError(null);
@@ -114,15 +120,13 @@ function DashboardContent() {
       const curFilter = filter || activityFilter;
 
       if (curView === "week") {
-        const data = await fetchWeekCalendar(dateStr, curFilter);
-        setWeekData(data);
+        setWeekData(await fetchWeekCalendar(dateStr, curFilter));
       } else {
-        const data = await fetchMonthCalendar(dateStr, curFilter);
-        setMonthData(data);
+        setMonthData(await fetchMonthCalendar(dateStr, curFilter));
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setError("Unable to connect to the Garmin Analytics backend.");
+      setError("Unable to connect to the training backend.");
     } finally {
       setLoading(false);
     }
@@ -130,6 +134,7 @@ function DashboardContent() {
 
   useEffect(() => {
     loadData(selectedDate, viewMode, activityFilter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDate, viewMode, activityFilter]);
 
   // Sync state if URL query params change
@@ -137,9 +142,10 @@ function DashboardContent() {
     if (queryDate && queryDate !== selectedDate) {
       setSelectedDate(queryDate);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryDate]);
 
-  const updateUrlParams = (newDate?: string, newView?: "week" | "month", newFilter?: CalendarFilter) => {
+  const updateUrlParams = (newDate?: string, newView?: ViewMode, newFilter?: CalendarFilter) => {
     const v = newView || viewMode;
     const f = newFilter || activityFilter;
     const d = newDate !== undefined ? newDate : selectedDate;
@@ -160,7 +166,7 @@ function DashboardContent() {
     updateUrlParams(newDate, viewMode, activityFilter);
   };
 
-  const handleViewToggle = (mode: "week" | "month") => {
+  const handleViewToggle = (mode: ViewMode) => {
     setViewMode(mode);
     updateUrlParams(selectedDate, mode, activityFilter);
   };
@@ -173,586 +179,357 @@ function DashboardContent() {
   // Active summary based on current view
   const activeSummary = viewMode === "week" ? weekData?.summary : monthData?.summary;
   const isCurrentSelection = viewMode === "week" ? weekData?.is_current_week : monthData?.is_current_month;
+  const periodLabel = viewMode === "week" ? weekData?.week_label : monthData?.month_label;
+  const periodName = viewMode === "week" ? "week" : "month";
+
+  const currentRef = viewMode === "week" ? weekData?.days?.[3]?.date || weekData?.week_start : monthData?.first_day;
+  const currentMonthKey = HISTORICAL_MONTHS.find((m) => currentRef?.startsWith(m.monthKey))?.date || "";
+
+  const goPrev = () => {
+    if (viewMode === "week" && weekData) navigateToDate(weekData.prev_week_date);
+    if (viewMode === "month" && monthData) navigateToDate(monthData.prev_month_date);
+  };
+  const goNext = () => {
+    if (viewMode === "week" && weekData) navigateToDate(weekData.next_week_date);
+    if (viewMode === "month" && monthData) navigateToDate(monthData.next_month_date);
+  };
 
   return (
-    <div className="space-y-6 sm:space-y-8 animate-fadeIn">
+    <div className="animate-fadeIn space-y-6">
       <VisitorWelcome />
 
-      {/* Header & Controls Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-cyan-400 tracking-wider uppercase mb-1">
-            <Zap className="w-3.5 h-3.5" />
-            <span>Training Dashboard</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white">
-            MY TRAINING
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-400 mt-1">
-            Historical workout analytics, progressive overload tracking, and dual calendar view.
-          </p>
-        </div>
+      <PageHeader
+        eyebrow="Calendar"
+        title="Training log"
+        subtitle="Every gym session and run, synced from your Garmin."
+        actions={
+          owner ? (
+            <>
+              <button onClick={handleQuickSync} disabled={syncing} className="btn-secondary" title="Sync latest activities from Garmin Connect">
+                <RefreshCw className={cx("h-4 w-4", syncing && "animate-spin")} />
+                {syncing ? "Syncing…" : "Sync"}
+              </button>
+              <button onClick={() => openManual(null, localISODate())} className="btn-primary">
+                <Plus className="h-4 w-4" />
+                Add training
+              </button>
+            </>
+          ) : undefined
+        }
+      />
 
-        {/* View Mode & Activity Type Filter Buttons */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* View Toggle: Week vs Month */}
-          <div className="flex items-center bg-[#12151D] p-1 rounded-2xl border border-white/10 shadow-md">
-            <button
-              onClick={() => handleViewToggle("week")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                viewMode === "week"
-                  ? "bg-cyan-500 text-black shadow-md shadow-cyan-500/20"
-                  : "text-gray-400 hover:text-white"
-              }`}
-            >
-              <CalendarIcon className="w-3.5 h-3.5" />
-              <span>Week View</span>
-            </button>
-            <button
-              onClick={() => handleViewToggle("month")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                viewMode === "month"
-                  ? "bg-cyan-500 text-black shadow-md shadow-cyan-500/20"
-                  : "text-gray-400 hover:text-white"
-              }`}
-            >
-              <CalendarDays className="w-3.5 h-3.5" />
-              <span>Month View</span>
-            </button>
-          </div>
-
-          {/* Activity Type Filter: All / Running / Gym */}
-          <div className="flex items-center bg-[#12151D] p-1 rounded-2xl border border-white/10 shadow-md">
-            <button
-              onClick={() => handleFilterToggle("all")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                activityFilter === "all"
-                  ? "bg-white/20 text-white"
-                  : "text-gray-400 hover:text-white"
-              }`}
-            >
-              All
-            </button>
-            <button
-              onClick={() => handleFilterToggle("running")}
-              className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                activityFilter === "running"
-                  ? "bg-cyan-500/30 text-cyan-300 border border-cyan-500/40"
-                  : "text-gray-400 hover:text-white"
-              }`}
-            >
-              <span>🏃</span>
-              <span>Running</span>
-            </button>
-            <button
-              onClick={() => handleFilterToggle("gym")}
-              className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                activityFilter === "gym"
-                  ? "bg-orange-500/30 text-orange-300 border border-orange-500/40"
-                  : "text-gray-400 hover:text-white"
-              }`}
-            >
-              <span>🏋️</span>
-              <span>Gym</span>
-            </button>
-            <button
-              onClick={() => handleFilterToggle("manual")}
-              className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                activityFilter === "manual"
-                  ? "bg-violet-500/30 text-violet-200 border border-violet-500/40"
-                  : "text-gray-400 hover:text-white"
-              }`}
-            >
-              <span>🩺</span>
-              <span className="hidden sm:inline">Therapy</span>
-            </button>
-          </div>
-
-          {/* Add a manual training (therapy / strengthening / mobility) */}
-          {owner && (
-            <button
-              onClick={() => openManual(null, localISODate())}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-violet-500 hover:bg-violet-400 text-black text-xs font-black shadow-lg shadow-violet-500/20 active:scale-95 transition-all"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add training</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Date Navigation Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#12151D] p-3 rounded-2xl border border-white/10 shadow-lg">
-        {/* Previous / Current Label / Next */}
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={() => {
-              if (viewMode === "week" && weekData) navigateToDate(weekData.prev_week_date);
-              if (viewMode === "month" && monthData) navigateToDate(monthData.prev_month_date);
-            }}
-            className="p-2.5 hover:bg-white/10 rounded-xl text-gray-400 hover:text-white transition-colors active:scale-95"
-            title={viewMode === "week" ? "Previous Week" : "Previous Month"}
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
-          <div className="px-3 py-1 text-center min-w-[150px] sm:min-w-[190px]">
-            <span className="text-[10px] font-bold uppercase text-cyan-400 block tracking-wider">
-              {isCurrentSelection ? (viewMode === "week" ? "Current Week" : "Current Month") : "Selected Period"}
-            </span>
-            <span className="text-xs sm:text-sm font-extrabold text-white whitespace-nowrap">
-              {viewMode === "week" ? weekData?.week_label || "..." : monthData?.month_label || "..."}
-            </span>
-          </div>
-
-          <button
-            onClick={() => {
-              if (viewMode === "week" && weekData) navigateToDate(weekData.next_week_date);
-              if (viewMode === "month" && monthData) navigateToDate(monthData.next_month_date);
-            }}
-            className="p-2.5 hover:bg-white/10 rounded-xl text-gray-400 hover:text-white transition-colors active:scale-95"
-            title={viewMode === "week" ? "Next Week" : "Next Month"}
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Quick jump to Today / Reset */}
-        <div className="flex items-center gap-2">
-          {!isCurrentSelection && (
-            <button
-              onClick={() => navigateToDate(undefined)}
-              className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 transition-all active:scale-95 shadow-sm"
-              title="Jump to current date"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>{viewMode === "week" ? "Current Week" : "Current Month"}</span>
-            </button>
-          )}
-
-          {/* Date Picker Input */}
-          <div className="flex items-center gap-1.5 bg-[#0A0C10] px-2.5 py-1.5 rounded-xl border border-white/10">
-            <CalendarIcon className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-            <input
-              type="date"
-              value={
-                viewMode === "week"
-                  ? weekData?.week_start || ""
-                  : monthData?.first_day || ""
-              }
-              min="2025-07-07"
-              max={localISODate()}
-              onChange={(e) => {
-                if (e.target.value) navigateToDate(e.target.value);
-              }}
-              className="bg-transparent text-xs text-white focus:outline-none cursor-pointer"
-              title="Pick specific date"
-            />
-          </div>
-
-          {/* Quick Sync Button */}
-          {owner && <button
-            onClick={handleQuickSync}
-            disabled={syncing}
-            className="flex items-center gap-1.5 bg-[#0A0C10] hover:bg-cyan-500/10 px-2.5 py-1.5 rounded-xl border border-white/10 hover:border-cyan-500/40 text-xs font-bold text-gray-300 hover:text-cyan-300 transition-all active:scale-95 disabled:opacity-50"
-            title="Sync latest activities from Garmin Connect"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin text-cyan-400" : "text-gray-400"}`} />
-            <span className="hidden sm:inline">{syncing ? "Syncing..." : "Sync"}</span>
-          </button>}
-        </div>
-      </div>
-
-      {/* Historical Month Quick-Jump Chips (Jul 2025 - Present) */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-        <span className="text-xs text-gray-400 font-semibold px-1 flex items-center gap-1.5 shrink-0">
-          <CalendarIcon className="w-3.5 h-3.5 text-cyan-400" />
-          <span className="hidden sm:inline">Month:</span>
-        </span>
-        {HISTORICAL_MONTHS.map((m) => {
-          const currentRef =
-            viewMode === "week"
-              ? weekData?.days?.[3]?.date || weekData?.week_start
-              : monthData?.first_day;
-          const isSelected = currentRef?.startsWith(m.monthKey);
-          return (
-            <button
-              key={m.date}
-              onClick={() => navigateToDate(m.date)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all active:scale-95 ${
-                isSelected
-                  ? "bg-cyan-500 text-black shadow-md shadow-cyan-500/20 font-black"
-                  : "bg-[#12151D] text-gray-300 hover:text-white hover:bg-white/10 border border-white/5"
-              }`}
-            >
-              {m.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {error && (
-        <div className="p-4 rounded-xl bg-red-950/40 border border-red-800/50 text-red-300 text-sm flex items-center justify-between">
-          <span>{error}</span>
-          <button
-            onClick={() => loadData(selectedDate, viewMode, activityFilter)}
-            className="px-3 py-1 rounded bg-red-800/40 hover:bg-red-800/60 text-xs font-medium"
-          >
-            Retry
-          </button>
-        </div>
-      )}
-
-      {/* TODAY'S TRAINING SUGGESTION */}
+      {/* Today's suggestion */}
       {todayPlan && (
         <Link
           href={todayPlan.suggested_split ? `/today?split=${todayPlan.suggested_split}` : "/today"}
-          className="block rounded-3xl border border-orange-500/30 bg-gradient-to-r from-orange-500/15 via-[#161A24] to-[#12151D] p-4 sm:p-5 hover:border-orange-400/60 transition-colors"
+          className="card group flex items-center gap-4 p-4 transition-colors hover:border-orange-400/40 sm:p-5"
         >
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-orange-500/20 flex items-center justify-center text-2xl shrink-0">
-              {todayPlan.trained_today.length > 0 ? "✅" : todayPlan.suggested_split ? SPLIT_EMOJI[todayPlan.suggested_split] || "🏋️" : "🎉"}
-            </div>
-            <div className="min-w-0 flex-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-orange-300 flex items-center gap-1">
-                <Sparkles className="w-3 h-3" /> Today&apos;s suggestion
-              </span>
-              <span className="block text-base sm:text-lg font-black text-white truncate">
-                {todayPlan.trained_today.length > 0
-                  ? `Done today: ${todayPlan.trained_today.map((t) => t.name).join(", ")}`
-                  : todayPlan.suggested_split
-                  ? todayPlan.splits.find((x) => x.key === todayPlan.suggested_split)?.label
-                  : "All gym days done this week"}
-              </span>
-              <span className="block text-[11px] text-gray-400">
-                {todayPlan.done_count}/{todayPlan.total_splits} gym days this week ·{" "}
-                {todayPlan.pending.length > 0 ? "tap to see your weights & reps" : "rest or run 🏃"}
-              </span>
-            </div>
-            <div className="hidden sm:flex items-center gap-1">
-              {todayPlan.splits.map((x) => (
-                <span
-                  key={x.key}
-                  title={x.label}
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center text-sm ${
-                    x.done_this_week ? "bg-emerald-500/20" : x.is_suggested ? "bg-orange-500/25 ring-1 ring-orange-400/60" : "bg-white/5 opacity-50"
-                  }`}
-                >
-                  {x.emoji}
-                </span>
-              ))}
-            </div>
-            <ArrowRight className="w-5 h-5 text-orange-300 shrink-0" />
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-orange-400/25 bg-orange-500/10 text-2xl">
+            {todayPlan.trained_today.length > 0 ? "✅" : todayPlan.suggested_split ? SPLIT_EMOJI[todayPlan.suggested_split] || "🏋️" : "🎉"}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="eyebrow flex items-center gap-1.5 text-orange-300">
+              <Sparkles className="h-3.5 w-3.5" /> Today
+            </p>
+            <p className="truncate text-base font-semibold text-white sm:text-lg">
+              {todayPlan.trained_today.length > 0
+                ? `Done today: ${todayPlan.trained_today.map((t) => t.name).join(", ")}`
+                : todayPlan.suggested_split
+                ? todayPlan.splits.find((x) => x.key === todayPlan.suggested_split)?.label
+                : "All gym sessions done this week"}
+            </p>
+            <p className="text-xs text-gray-400">
+              {todayPlan.done_count} of {todayPlan.total_splits} gym sessions this week ·{" "}
+              {todayPlan.suggested_split ? "open it to see your weights and reps" : "rest or go for a run"}
+            </p>
           </div>
+          <div className="hidden items-center gap-1 md:flex">
+            {todayPlan.splits.map((x) => (
+              <span
+                key={x.key}
+                title={x.label}
+                className={cx(
+                  "flex h-8 w-8 items-center justify-center rounded-lg text-base",
+                  x.done_this_week ? "bg-emerald-500/15" : x.is_suggested ? "bg-orange-500/20 ring-1 ring-orange-400/50" : "bg-white/[0.04] opacity-60"
+                )}
+              >
+                {x.emoji}
+              </span>
+            ))}
+          </div>
+          <ArrowRight className="h-5 w-5 shrink-0 text-gray-500 transition-colors group-hover:text-orange-300" />
         </Link>
       )}
 
-      {/* TOP METRIC CARDS */}
-      {activeSummary && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-4">
-          {/* Card 1: Workouts */}
-          <div className="bg-[#12151D] p-3 sm:p-4 rounded-2xl border border-white/5 shadow-md flex flex-col justify-between">
-            <div className="flex items-center justify-between text-gray-400 text-xs font-medium">
-              <span>Workouts</span>
-              <ActivityIcon className="w-4 h-4 text-cyan-400" />
-            </div>
-            <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-black text-white">
-                {activeSummary.total_workouts}
-              </span>
-              <span className="text-[11px] text-gray-400 block mt-0.5">
-                {viewMode === "week" ? "this week" : "this month"}
-              </span>
-            </div>
-          </div>
-
-          {/* Card 2: Running Distance */}
-          <div className="bg-[#12151D] p-3 sm:p-4 rounded-2xl border border-cyan-500/20 shadow-md flex flex-col justify-between relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-1 h-full bg-cyan-500" />
-            <div className="flex items-center justify-between text-cyan-400 text-xs font-medium">
-              <span>Distance</span>
-              <span className="text-xs">🏃</span>
-            </div>
-            <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-black text-white">
-                {activeSummary.running_km} <span className="text-sm font-normal text-cyan-300">km</span>
-              </span>
-              <span className="text-[11px] text-cyan-300/80 block mt-0.5 truncate">
-                {activeSummary.running_workouts} {activeSummary.running_workouts === 1 ? "run" : "runs"} ({viewMode === "week" ? "week" : "month"})
-              </span>
-            </div>
-          </div>
-
-          {/* Card 3: Gym Days (Custom metric requested by user) */}
-          <div className="bg-[#12151D] p-3 sm:p-4 rounded-2xl border border-orange-500/20 shadow-md flex flex-col justify-between relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-1 h-full bg-orange-500" />
-            <div className="flex items-center justify-between text-orange-400 text-xs font-medium">
-              <span>Gym Days</span>
-              <Dumbbell className="w-4 h-4 text-orange-400" />
-            </div>
-            <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-black text-white">
-                {activeSummary.gym_days ?? 0}{" "}
-                <span className="text-sm font-normal text-orange-300">
-                  {activeSummary.gym_days === 1 ? "day" : "days"}
-                </span>
-              </span>
-              <span className="text-[11px] text-orange-300/80 block mt-0.5 truncate">
-                {activeSummary.gym_workouts} {activeSummary.gym_workouts === 1 ? "session" : "sessions"} ({viewMode === "week" ? "week" : "month"})
-              </span>
-            </div>
-          </div>
-
-          {/* Card 4: Active Time */}
-          <div className="bg-[#12151D] p-3 sm:p-4 rounded-2xl border border-white/5 shadow-md flex flex-col justify-between">
-            <div className="flex items-center justify-between text-gray-400 text-xs font-medium">
-              <span>Active Time</span>
-              <Clock className="w-4 h-4 text-purple-400" />
-            </div>
-            <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-black text-white">
-                {activeSummary.total_minutes !== undefined && viewMode === "week"
-                  ? `${Math.round(activeSummary.total_minutes)} min`
-                  : `${activeSummary.total_hours} hrs`}
-              </span>
-              <span className="text-[11px] text-gray-400 block mt-0.5">
-                {viewMode === "week" ? `${activeSummary.total_hours} hrs total` : "total active"}
-              </span>
-            </div>
-          </div>
-
-          {/* Card 5: Calories */}
-          <div className="bg-[#12151D] p-3 sm:p-4 rounded-2xl border border-white/5 shadow-md flex flex-col justify-between">
-            <div className="flex items-center justify-between text-gray-400 text-xs font-medium">
-              <span>Calories</span>
-              <Flame className="w-4 h-4 text-rose-400" />
-            </div>
-            <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-black text-white">
-                {activeSummary.total_calories?.toLocaleString() ?? 0}
-              </span>
-              <span className="text-[11px] text-gray-400 block mt-0.5">kcal burned</span>
-            </div>
-          </div>
-
-          {/* Card 6: Therapy / manual sessions */}
-          <button
-            type="button"
-            onClick={() => handleFilterToggle(activityFilter === "manual" ? "all" : "manual")}
-            className="text-left bg-[#12151D] p-3 sm:p-4 rounded-2xl border border-violet-500/20 shadow-md flex flex-col justify-between relative overflow-hidden"
-          >
-            <div className="absolute top-0 left-0 w-1 h-full bg-violet-500" />
-            <div className="flex items-center justify-between text-violet-300 text-xs font-medium">
-              <span>Therapy</span>
-              <span className="text-xs">🩺</span>
-            </div>
-            <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-black text-white">{activeSummary.manual_sessions ?? 0}</span>
-              <span className="text-[11px] text-violet-300/80 block mt-0.5">
-                {(activeSummary.manual_sessions ?? 0) === 1 ? "session" : "sessions"} logged
-              </span>
-            </div>
+      {/* Toolbar: period navigation, view, filter */}
+      <div className="card flex flex-col gap-3 p-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center gap-1">
+          <button onClick={goPrev} className="btn-ghost p-2" aria-label={`Previous ${periodName}`} title={`Previous ${periodName}`}>
+            <ChevronLeft className="h-4 w-4" />
           </button>
+          <div className="min-w-[10.5rem] px-2 text-center sm:min-w-[13rem]">
+            <span className="block text-xs font-medium text-gray-400">
+              {isCurrentSelection ? `This ${periodName}` : "Selected period"}
+            </span>
+            <span className="block whitespace-nowrap text-sm font-semibold text-white">{periodLabel || "…"}</span>
+          </div>
+          <button onClick={goNext} className="btn-ghost p-2" aria-label={`Next ${periodName}`} title={`Next ${periodName}`}>
+            <ChevronRight className="h-4 w-4" />
+          </button>
+          {!isCurrentSelection && (
+            <button onClick={() => navigateToDate(undefined)} className="btn-secondary btn-sm ml-1" title="Jump to the current period">
+              Today
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented<ViewMode>
+            label="View"
+            value={viewMode}
+            onChange={handleViewToggle}
+            options={[
+              { value: "week", label: <><CalendarIcon className="h-3.5 w-3.5" /> Week</> },
+              { value: "month", label: <><CalendarDays className="h-3.5 w-3.5" /> Month</> },
+            ]}
+          />
+          <Segmented<CalendarFilter>
+            label="Show"
+            value={activityFilter}
+            onChange={handleFilterToggle}
+            options={[
+              { value: "all", label: "All" },
+              { value: "running", label: <>🏃 <span className="hidden sm:inline">Running</span></>, title: "Runs only" },
+              { value: "gym", label: <>🏋️ <span className="hidden sm:inline">Gym</span></>, title: "Gym only" },
+              { value: "manual", label: <>🩺 <span className="hidden sm:inline">Therapy</span></>, title: "Therapy and other trainings" },
+            ]}
+          />
+          <select
+            aria-label="Jump to month"
+            value={currentMonthKey}
+            onChange={(e) => e.target.value && navigateToDate(e.target.value)}
+            className="input !w-auto !py-2 text-sm"
+          >
+            <option value="" disabled>
+              Jump to month…
+            </option>
+            {HISTORICAL_MONTHS.map((m) => (
+              <option key={m.date} value={m.date}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {error && <ErrorState message={error} onRetry={() => loadData(selectedDate, viewMode, activityFilter)} />}
+
+      {/* Summary */}
+      {activeSummary && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <StatCard label="Workouts" value={activeSummary.total_workouts} hint={`this ${periodName}`} icon={<ActivityIcon className="h-4 w-4" />} />
+          <StatCard
+            label="Distance"
+            value={activeSummary.running_km}
+            unit="km"
+            tone="sky"
+            icon={<span className="text-sm">🏃</span>}
+            hint={`${activeSummary.running_workouts} ${activeSummary.running_workouts === 1 ? "run" : "runs"}`}
+          />
+          <StatCard
+            label="Gym days"
+            value={activeSummary.gym_days ?? 0}
+            unit={activeSummary.gym_days === 1 ? "day" : "days"}
+            tone="orange"
+            icon={<Dumbbell className="h-4 w-4" />}
+            hint={`${activeSummary.gym_workouts} ${activeSummary.gym_workouts === 1 ? "session" : "sessions"}`}
+          />
+          <StatCard
+            label="Active time"
+            value={
+              activeSummary.total_minutes !== undefined && viewMode === "week"
+                ? `${Math.round(activeSummary.total_minutes)} min`
+                : `${activeSummary.total_hours} hrs`
+            }
+            icon={<Clock className="h-4 w-4" />}
+            hint={viewMode === "week" ? `${activeSummary.total_hours} hrs total` : "total active"}
+          />
+          <StatCard
+            label="Calories"
+            value={activeSummary.total_calories?.toLocaleString() ?? 0}
+            unit="kcal"
+            tone="rose"
+            icon={<Flame className="h-4 w-4" />}
+            hint="burned"
+          />
+          <StatCard
+            label="Therapy"
+            value={activeSummary.manual_sessions ?? 0}
+            tone="violet"
+            icon={<span className="text-sm">🩺</span>}
+            hint={`${(activeSummary.manual_sessions ?? 0) === 1 ? "session" : "sessions"} logged · tap to filter`}
+            onClick={() => handleFilterToggle(activityFilter === "manual" ? "all" : "manual")}
+            active={activityFilter === "manual"}
+          />
         </div>
       )}
 
-      {/* ============================================================== */}
-      {/* 1. WEEK VIEW: 7 Detailed Columns (Monday to Sunday) */}
-      {/* ============================================================== */}
+      {/* ============================ WEEK VIEW ============================ */}
       {viewMode === "week" && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
-              <CalendarIcon className="w-5 h-5 text-cyan-400" />
-              <span>Weekly Calendar (Monday — Sunday)</span>
-            </h2>
-          </div>
-
+        <section className="space-y-3">
           {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-7 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7">
               {[...Array(7)].map((_, i) => (
-                <div key={i} className="h-64 bg-[#12151D] rounded-2xl animate-pulse border border-white/5" />
+                <Skeleton key={i} className="h-64" />
               ))}
             </div>
           ) : !weekData || !Array.isArray(weekData.days) ? null : (
-            <div className="grid grid-cols-1 md:grid-cols-7 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7">
               {weekData.days.map((day) => {
                 const hasActivities = day.activities.length > 0;
+                const showPlanned = !!day.planned_run && activityFilter !== "gym" && activityFilter !== "manual";
                 return (
                   <div
                     key={day.date}
-                    className={`rounded-2xl p-3 sm:p-4 flex flex-col justify-between transition-all md:min-h-[260px] ${
+                    className={cx(
+                      "flex flex-col rounded-2xl border p-3 transition-colors md:min-h-[260px]",
                       day.is_today
-                        ? "bg-[#161B26] border-2 border-cyan-500/40 shadow-lg shadow-cyan-500/5"
+                        ? "border-orange-400/50 bg-surface-2"
                         : hasActivities
-                        ? "bg-[#12151D] border border-white/10 hover:border-white/20 shadow-sm"
-                        : "bg-[#0E1118]/60 border border-white/5 opacity-75"
-                    }`}
+                        ? "border-line bg-surface hover:border-line-strong"
+                        : "border-line bg-surface/50"
+                    )}
                   >
-                    <div>
-                      {/* Day Header */}
-                      <div className={`flex items-center justify-between ${hasActivities ? "pb-2 mb-3 border-b border-white/5" : "pb-1 mb-1 md:pb-2 md:mb-3 md:border-b md:border-white/5"}`}>
-                        <span className="text-xs font-bold text-gray-300 uppercase tracking-wider">
-                          {day.day_name.slice(0, 3)}
+                    <div className={cx("flex items-center justify-between", (hasActivities || showPlanned) && "mb-3 border-b border-line pb-2")}>
+                      <span className={cx("text-xs font-semibold uppercase tracking-wider", day.is_today ? "text-orange-300" : "text-gray-400")}>
+                        {day.day_name.slice(0, 3)}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {owner && (
+                          <button
+                            type="button"
+                            onClick={() => openManual(null, day.date)}
+                            className="flex h-6 w-6 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-violet-500/10 hover:text-violet-300"
+                            title="Add therapy / other training on this day"
+                            aria-label="Add training on this day"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        <span
+                          className={cx(
+                            "tabular flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold",
+                            day.is_today ? "bg-orange-500 text-black" : "text-white"
+                          )}
+                        >
+                          {day.day_number}
                         </span>
-                        <div className="flex items-center gap-1">
-                          {owner && (
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      {day.activities.map((act) => {
+                        if (act.type === "MANUAL") {
+                          return (
                             <button
                               type="button"
-                              onClick={() => openManual(null, day.date)}
-                              className="w-6 h-6 rounded-lg flex items-center justify-center text-gray-600 hover:text-violet-300 hover:bg-violet-500/10 transition-colors"
-                              title="Add therapy / other training on this day"
-                              aria-label="Add training on this day"
+                              key={`m-${act.id}`}
+                              onClick={() => openManual(act.id)}
+                              className={cx("block w-full rounded-xl border p-2.5 text-left transition-colors", KIND.manual)}
                             >
-                              <Plus className="w-3.5 h-3.5" />
+                              <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 text-xs font-medium">
+                                <span className="truncate">
+                                  {act.details?.emoji || "🩺"} {act.details?.category_label || "Therapy"}
+                                </span>
+                                <span className="tabular shrink-0 text-gray-400">{act.start_time}</span>
+                              </div>
+                              <h4 className="line-clamp-1 text-sm font-semibold text-white">{act.name}</h4>
+                              <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 text-xs text-violet-300">
+                                <span>{act.duration_minutes ? `${Math.round(act.duration_minutes)} min` : "logged"}</span>
+                                {act.details?.has_photo && <span>📷 photo</span>}
+                              </div>
                             </button>
-                          )}
-                          <span
-                            className={`w-7 h-7 flex items-center justify-center rounded-full text-xs font-black ${
-                              day.is_today
-                                ? "bg-cyan-500 text-black shadow-md shadow-cyan-500/30"
-                                : "text-white"
-                            }`}
-                          >
-                            {day.day_number}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* List of Activities for this day */}
-                      <div className="space-y-2">
-                        {day.activities.map((act) => {
-                          if (act.type === "MANUAL") {
-                            return (
-                              <button
-                                type="button"
-                                key={`m-${act.id}`}
-                                onClick={() => openManual(act.id)}
-                                className="block w-full text-left p-2.5 rounded-xl border bg-violet-950/40 hover:bg-violet-950/70 border-violet-700/40 text-violet-200 transition-all active:scale-[0.98]"
-                              >
-                                <div className="flex items-center justify-between text-[11px] font-bold mb-1">
-                                  <span className="flex items-center gap-1">
-                                    {act.details?.emoji || "🩺"} {act.details?.category_label || "Therapy"}
-                                  </span>
-                                  <span className="text-gray-400 font-mono text-[10px]">{act.start_time}</span>
-                                </div>
-                                <h4 className="text-xs font-bold text-white line-clamp-1 mb-1">{act.name}</h4>
-                                <div className="flex items-center justify-between text-[11px] text-violet-300">
-                                  <span>{act.duration_minutes ? `${Math.round(act.duration_minutes)} min` : "logged"}</span>
-                                  {act.details?.has_photo && <span className="text-[10px]">📷 photo</span>}
-                                </div>
-                              </button>
-                            );
-                          }
-                          const isRun = act.type === "RUNNING";
-                          return (
-                            <Link
-                              key={act.id}
-                              href={`/activities/${act.id}?from=calendar&date=${weekData.week_start}`}
-                              className={`block p-2.5 rounded-xl border transition-colors active:scale-[0.98] ${
-                                isRun
-                                  ? "bg-cyan-950/40 hover:bg-cyan-950/70 border-cyan-800/40 text-cyan-200"
-                                  : "bg-orange-950/40 hover:bg-orange-950/70 border-orange-800/40 text-orange-200"
-                              }`}
-                            >
-                              <div className="flex items-center justify-between text-[11px] font-bold mb-1">
-                                <span className="flex items-center gap-1">
-                                  {isRun ? "🏃 Run" : `${(act.split && SPLIT_EMOJI[act.split]) || "🏋️"} Gym`}
-                                </span>
-                                <span className="text-gray-400 font-mono text-[10px]">
-                                  {act.start_time}
-                                </span>
-                              </div>
-
-                              <h4 className="text-xs font-bold text-white line-clamp-1 mb-1">
-                                {act.name}
-                              </h4>
-
-                              <div className="text-[11px] text-gray-300 font-medium">
-                                {isRun && act.details && (
-                                  <div className="flex items-center justify-between text-cyan-300">
-                                    <span>{act.details.distance_km} km</span>
-                                    <span className="font-mono text-[10px] text-cyan-400">{act.details.pace}</span>
-                                  </div>
-                                )}
-                                {!isRun && act.details && (
-                                  <div className="flex items-center justify-between text-orange-300">
-                                    <span>{act.details.exercise_count} exercises</span>
-                                    <span className="text-[10px] text-orange-400">{act.details.total_sets} sets</span>
-                                  </div>
-                                )}
-                              </div>
-                            </Link>
                           );
-                        })}
-
-                        {day.planned_run && activityFilter !== "gym" && activityFilter !== "manual" && (
+                        }
+                        const isRun = act.type === "RUNNING";
+                        return (
                           <Link
-                            href="/runs"
-                            className="block p-2.5 rounded-xl border border-dashed border-cyan-700/50 bg-cyan-950/15 hover:bg-cyan-950/40 text-cyan-200 transition-colors"
-                            title="Planned run (pasted in Run plan)"
+                            key={act.id}
+                            href={`/activities/${act.id}?from=calendar&date=${weekData.week_start}`}
+                            className={cx("block rounded-xl border p-2.5 transition-colors", isRun ? KIND.run : KIND.gym)}
                           >
-                            <div className="flex items-center justify-between text-[11px] font-bold mb-1">
-                              <span>{day.planned_run.emoji} Planned</span>
-                              <span className="text-[10px] text-gray-400">{day.planned_run.sent ? "⌚ on watch" : "not sent"}</span>
+                            <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 text-xs font-medium">
+                              <span className="truncate">{isRun ? "🏃 Run" : `${(act.split && SPLIT_EMOJI[act.split]) || "🏋️"} Gym`}</span>
+                              <span className="tabular shrink-0 text-gray-400">{act.start_time}</span>
                             </div>
-                            <h4 className="text-xs font-bold text-white line-clamp-1 mb-1">
-                              {day.planned_run.title || day.planned_run.label}
-                            </h4>
-                            <div className="flex items-center justify-between text-[11px] text-cyan-300/80">
-                              <span>{day.planned_run.label}</span>
-                              <span className="font-mono text-[10px]">
-                                {day.planned_run.distance_km ? `~${day.planned_run.distance_km} km` : day.planned_run.estimated_minutes ? `~${day.planned_run.estimated_minutes} min` : ""}
-                              </span>
-                            </div>
+                            <h4 className="line-clamp-1 text-sm font-semibold text-white">{act.name}</h4>
+                            {isRun && act.details && (
+                              <div className="tabular mt-0.5 flex flex-wrap items-center justify-between gap-x-2 text-xs">
+                                <span>{act.details.distance_km} km</span>
+                                <span className="text-sky-300/80">{act.details.pace}</span>
+                              </div>
+                            )}
+                            {!isRun && act.details && (
+                              <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 text-xs">
+                                <span>{act.details.exercise_count} exercises</span>
+                                <span className="text-orange-300/80">{act.details.total_sets} sets</span>
+                              </div>
+                            )}
                           </Link>
-                        )}
+                        );
+                      })}
 
-                        {!hasActivities && !(day.planned_run && activityFilter !== "gym" && activityFilter !== "manual") && (
-                          <div className="md:h-20 flex items-center justify-center text-[11px] text-gray-600 italic">
-                            Rest Day
+                      {showPlanned && day.planned_run && (
+                        <Link href="/runs" className={cx("block rounded-xl border p-2.5 transition-colors", KIND.planned)} title="Planned run (from your run plan)">
+                          <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 text-xs font-medium">
+                            <span>{day.planned_run.emoji} Planned</span>
+                            <span className="text-gray-400">{day.planned_run.sent ? "⌚ on watch" : "not sent"}</span>
                           </div>
-                        )}
-                      </div>
+                          <h4 className="line-clamp-1 text-sm font-semibold text-white">{day.planned_run.title || day.planned_run.label}</h4>
+                          <div className="tabular mt-0.5 flex flex-wrap items-center justify-between gap-x-2 text-xs text-sky-300/80">
+                            <span>{day.planned_run.label}</span>
+                            <span>
+                              {day.planned_run.distance_km
+                                ? `~${day.planned_run.distance_km} km`
+                                : day.planned_run.estimated_minutes
+                                ? `~${day.planned_run.estimated_minutes} min`
+                                : ""}
+                            </span>
+                          </div>
+                        </Link>
+                      )}
+
+                      {!hasActivities && !showPlanned && (
+                        <div className="flex items-center justify-center py-1 text-xs text-gray-500 md:h-20 md:py-0">Rest day</div>
+                      )}
                     </div>
                   </div>
                 );
               })}
             </div>
           )}
-        </div>
+        </section>
       )}
 
-      {/* ============================================================== */}
-      {/* 2. MONTH VIEW: Full Calendar Grid (Mon to Sun) */}
-      {/* ============================================================== */}
+      {/* ============================ MONTH VIEW ============================ */}
       {viewMode === "month" && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
-              <CalendarDays className="w-5 h-5 text-cyan-400" />
-              <span>Monthly Calendar ({monthData?.month_label || "..."})</span>
-            </h2>
-          </div>
-
+        <section>
           {loading ? (
             <div className="grid grid-cols-7 gap-2">
               {[...Array(35)].map((_, i) => (
-                <div key={i} className="h-24 sm:h-32 bg-[#12151D] rounded-2xl animate-pulse border border-white/5" />
+                <Skeleton key={i} className="h-24 sm:h-32" />
               ))}
             </div>
           ) : !monthData || !Array.isArray(monthData.weeks) ? null : (
-            <div className="bg-[#12151D] rounded-2xl sm:rounded-3xl p-2 sm:p-5 border border-white/10 shadow-xl space-y-1.5 sm:space-y-2">
-              {/* Day of week headers */}
-              <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center pb-2 border-b border-white/5">
+            <div className="card space-y-1.5 p-2 sm:space-y-2 sm:p-4">
+              <div className="grid grid-cols-7 gap-1 border-b border-line pb-2 text-center sm:gap-2">
                 {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-                  <span key={d} className="text-[10px] sm:text-xs font-bold text-gray-400 uppercase tracking-wider">
+                  <span key={d} className="text-xs font-semibold uppercase tracking-wider text-gray-400">
                     {d}
                   </span>
                 ))}
               </div>
 
-              {/* Weeks Grid */}
               <div className="space-y-1 sm:space-y-2">
                 {monthData.weeks.map((week, wIdx) => (
                   <div key={wIdx} className="grid grid-cols-7 gap-1 sm:gap-2">
@@ -761,38 +538,36 @@ function DashboardContent() {
                       return (
                         <div
                           key={day.date}
-                          className={`rounded-xl sm:rounded-2xl p-1 sm:p-2.5 min-h-[75px] sm:min-h-[110px] flex flex-col justify-between transition-all border ${
+                          className={cx(
+                            "flex min-h-[76px] flex-col rounded-lg border p-1 transition-colors sm:min-h-[112px] sm:rounded-xl sm:p-2",
                             day.is_today
-                              ? "bg-[#161B26] border-cyan-500/50 shadow-md shadow-cyan-500/5"
+                              ? "border-orange-400/50 bg-surface-2"
                               : day.is_current_month
                               ? hasActivities
-                                ? "bg-[#181D29]/70 border-white/10 hover:border-white/20"
-                                : "bg-[#0E1118]/60 border-white/5"
-                              : "bg-[#0A0C10]/40 border-transparent opacity-40"
-                          }`}
+                                ? "border-line bg-surface-2/60 hover:border-line-strong"
+                                : "border-line bg-canvas/50"
+                              : "border-transparent bg-canvas/30 opacity-40"
+                          )}
                         >
-                          {/* Day Number */}
                           <div className="flex items-center justify-between">
                             <span
-                              className={`text-[10px] sm:text-xs font-bold ${
+                              className={cx(
+                                "tabular text-xs font-semibold",
                                 day.is_today
-                                  ? "w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-cyan-500 text-black flex items-center justify-center font-black text-[10px] sm:text-xs"
+                                  ? "flex h-5 w-5 items-center justify-center rounded-full bg-orange-500 text-black sm:h-6 sm:w-6"
                                   : day.is_current_month
                                   ? "text-white"
                                   : "text-gray-500"
-                              }`}
+                              )}
                             >
                               {day.day_number}
                             </span>
-                            {hasActivities && (
-                              <span className="text-[9px] sm:text-[10px] text-gray-400 font-mono hidden sm:inline">
-                                {day.activities.length}
-                              </span>
+                            {hasActivities && day.activities.length > 1 && (
+                              <span className="tabular hidden text-xs text-gray-400 sm:inline">{day.activities.length}</span>
                             )}
                           </div>
 
-                          {/* Activity Chips inside day cell */}
-                          <div className="space-y-1 mt-1 overflow-hidden">
+                          <div className="mt-1 space-y-1 overflow-hidden">
                             {day.activities.map((act) => {
                               const isRun = act.type === "RUNNING";
                               if (act.type === "MANUAL") {
@@ -801,13 +576,13 @@ function DashboardContent() {
                                     type="button"
                                     key={`m-${act.id}`}
                                     onClick={() => openManual(act.id)}
-                                    className="block w-full p-1 sm:p-1.5 rounded-lg text-[10px] sm:text-[11px] font-semibold truncate bg-violet-950/70 text-violet-200 border border-violet-700/40 text-left"
+                                    className={cx("block w-full truncate rounded-md border p-1 text-left text-xs font-medium sm:p-1.5", KIND.manual)}
                                     title={act.name}
                                   >
-                                    <div className="flex items-center justify-center sm:justify-start gap-1 truncate">
-                                      <span className="text-[9px] sm:text-[10px]">{act.details?.emoji || "🩺"}</span>
-                                      <span className="truncate hidden sm:inline">{act.name}</span>
-                                    </div>
+                                    <span className="flex items-center justify-center gap-1 truncate sm:justify-start">
+                                      <span>{act.details?.emoji || "🩺"}</span>
+                                      <span className="hidden truncate sm:inline">{act.name}</span>
+                                    </span>
                                   </button>
                                 );
                               }
@@ -816,42 +591,33 @@ function DashboardContent() {
                                   <Link
                                     key={act.id}
                                     href={`/activities/${act.id}?from=calendar&date=${day.date}`}
-                                    className="block w-full py-0.5 sm:py-1 px-0.5 bg-gradient-to-b from-cyan-500/30 to-cyan-500/15 hover:from-cyan-500/40 hover:to-cyan-500/25 text-cyan-200 border border-cyan-500/50 rounded-md sm:rounded-lg text-center shadow-sm transition-colors active:scale-95"
+                                    className={cx("block w-full rounded-md border px-0.5 py-1 text-center", KIND.run)}
                                     title={`${act.name} (${act.start_time}) - ${act.details?.distance_km} km`}
                                   >
-                                    <div className="flex flex-col items-center justify-center leading-none py-0.5">
-                                      <span className="text-[11px] sm:text-xs font-black text-cyan-100 tracking-tight">
-                                        {act.details?.distance_km != null ? `${act.details.distance_km}` : "Run"}
-                                      </span>
-                                      <span className="text-[7.5px] sm:text-[9px] uppercase font-bold text-cyan-400 mt-0.5">km</span>
-                                    </div>
+                                    <span className="tabular block text-sm font-semibold leading-none text-sky-100">
+                                      {act.details?.distance_km != null ? `${act.details.distance_km}` : "Run"}
+                                    </span>
+                                    <span className="mt-0.5 block text-xs font-medium leading-none text-sky-400">km</span>
                                   </Link>
                                 );
                               }
-
                               return (
                                 <Link
                                   key={act.id}
                                   href={`/activities/${act.id}?from=calendar&date=${day.date}`}
-                                  className={`block p-1 sm:p-1.5 rounded-lg text-[10px] sm:text-[11px] font-semibold truncate transition-colors hover:brightness-125 ${
-                                    isRun
-                                      ? "bg-cyan-950/70 text-cyan-300 border border-cyan-800/40"
-                                      : "bg-orange-950/70 text-orange-300 border border-orange-800/40"
-                                  }`}
+                                  className={cx("block truncate rounded-md border p-1 text-xs font-medium sm:p-1.5", isRun ? KIND.run : KIND.gym)}
                                   title={`${act.name} (${act.start_time})`}
                                 >
                                   {isRun ? (
-                                    <div className="flex items-center justify-center sm:justify-between gap-0.5 truncate">
-                                      <span className="text-[9px] sm:text-[10px]">🏃</span>
-                                      <span className="font-bold text-[10px] sm:text-[11px] text-cyan-200 truncate">
-                                        {act.details?.distance_km ? `${act.details.distance_km}k` : "Run"}
-                                      </span>
-                                    </div>
+                                    <span className="flex items-center justify-center gap-1 truncate sm:justify-between">
+                                      <span>🏃</span>
+                                      <span className="tabular hidden truncate sm:inline">{act.details?.distance_km ? `${act.details.distance_km}k` : "Run"}</span>
+                                    </span>
                                   ) : (
-                                    <div className="flex items-center justify-center sm:justify-start gap-1 truncate">
-                                      <span className="text-[9px] sm:text-[10px]">{(act.split && SPLIT_EMOJI[act.split]) || "🏋️"}</span>
-                                      <span className="truncate hidden sm:inline">{act.name}</span>
-                                    </div>
+                                    <span className="flex items-center justify-center gap-1 truncate sm:justify-start">
+                                      <span>{(act.split && SPLIT_EMOJI[act.split]) || "🏋️"}</span>
+                                      <span className="hidden truncate sm:inline">{act.name}</span>
+                                    </span>
                                   )}
                                 </Link>
                               );
@@ -859,15 +625,15 @@ function DashboardContent() {
                             {day.planned_run && activityFilter !== "gym" && activityFilter !== "manual" && (
                               <Link
                                 href="/runs"
-                                className="block w-full p-1 sm:p-1.5 rounded-lg text-[10px] sm:text-[11px] font-semibold truncate border border-dashed border-cyan-700/60 text-cyan-300/90 bg-cyan-950/20 hover:bg-cyan-950/50"
+                                className={cx("block w-full truncate rounded-md border p-1 text-xs font-medium sm:p-1.5", KIND.planned)}
                                 title={`Planned: ${day.planned_run.title || day.planned_run.label}${day.planned_run.sent ? " (on watch)" : ""}`}
                               >
-                                <div className="flex items-center justify-center sm:justify-start gap-1 truncate">
-                                  <span className="text-[9px] sm:text-[10px]">{day.planned_run.emoji}</span>
-                                  <span className="truncate hidden sm:inline">
+                                <span className="flex items-center justify-center gap-1 truncate sm:justify-start">
+                                  <span>{day.planned_run.emoji}</span>
+                                  <span className="tabular hidden truncate sm:inline">
                                     {day.planned_run.distance_km ? `${day.planned_run.distance_km}k` : day.planned_run.label}
                                   </span>
-                                </div>
+                                </span>
                               </Link>
                             )}
                           </div>
@@ -879,7 +645,7 @@ function DashboardContent() {
               </div>
             </div>
           )}
-        </div>
+        </section>
       )}
 
       <ManualSessionModal
@@ -895,11 +661,7 @@ function DashboardContent() {
 
 export default function DashboardPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="p-8 text-center text-gray-400">Loading training dashboard...</div>
-      }
-    >
+    <Suspense fallback={<div className="p-8 text-center text-sm text-gray-400">Loading your training log…</div>}>
       <DashboardContent />
     </Suspense>
   );
