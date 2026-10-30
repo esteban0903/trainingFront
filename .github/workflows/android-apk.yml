@@ -1,6 +1,6 @@
 name: Android APK
 
-# Builds an installable debug APK of the Training app (a Capacitor shell around the deployed site).
+# Builds an installable debug APK of the Garmin app (a Capacitor shell around the deployed site).
 # Run it from GitHub: Actions > "Android APK" > Run workflow, then download the "training-apk" artifact.
 on:
   workflow_dispatch:
@@ -38,9 +38,9 @@ jobs:
         run: |
           mkdir -p assets
           cp public/icons/icon-512.png assets/icon-only.png
-          cp public/icons/maskable-512.png assets/icon-foreground.png
-          cp public/icons/maskable-512.png assets/icon-background.png
-          npx capacitor-assets generate --android --iconBackgroundColor "#F97316" --splashBackgroundColor "#090B10" || true
+          cp public/icons/icon-foreground.png assets/icon-foreground.png
+          cp public/icons/icon-background.png assets/icon-background.png
+          npx capacitor-assets generate --android --splashBackgroundColor "#090B10" || true
 
       - run: npx cap sync android
 

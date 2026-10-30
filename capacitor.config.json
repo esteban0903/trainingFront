@@ -1,6 +1,6 @@
 {
   "appId": "com.esteban.training",
-  "appName": "Training",
+  "appName": "Garmin",
   "webDir": "capacitor-www",
   "server": {
     "url": "https://training-front-drab.vercel.app/today",

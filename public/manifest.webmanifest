@@ -1,6 +1,6 @@
 {
-  "name": "Training | Gym & Running",
-  "short_name": "Training",
+  "name": "Garmin | Gym & Running",
+  "short_name": "Garmin",
   "description": "Personal training log synced from Garmin: gym progression, running and weekly planning.",
   "start_url": "/today",
   "scope": "/",
