@@ -1,5 +1,5 @@
 @echo off
-REM Builds the Android APK (debug) for the Training app. Run from the frontend folder:  build-apk.bat
+REM Builds the Android APK (debug) for the Garmin app. Run from the frontend folder:  build-apk.bat
 REM Needs: Node 18+, JDK 17+, Android SDK (Android Studio installs it).
 setlocal
 cd /d "%~dp0"
@@ -20,14 +20,19 @@ if not exist android (
   call npx cap add android || goto :fail
 )
 
+if exist .env.apk (echo Owner key found in .env.apk: the app will open already linked.) else (echo No .env.apk: the app will open as a visitor until you link it.)
 echo [3/5] Generating app icons...
 if not exist assets mkdir assets
 copy /y public\icons\icon-512.png assets\icon-only.png >nul
 copy /y public\icons\maskable-512.png assets\icon-foreground.png >nul
 copy /y public\icons\maskable-512.png assets\icon-background.png >nul
-call npx capacitor-assets generate --android --iconBackgroundColor "#F97316" --splashBackgroundColor "#090B10" >nul 2>&1
+call npx capacitor-assets generate --android --splashBackgroundColor "#090B10" >nul 2>&1
+REM our own launcher icons + no-overscroll activity override the generated ones
+if exist android-res\res xcopy /e /i /y android-res\res android\app\src\main\res >nul
+if exist android-res\MainActivity.java copy /y android-res\MainActivity.java android\app\src\main\java\com\esteban\training\MainActivity.java >nul
 
 echo [4/5] Syncing...
+if exist android\app\src\main\res\values\strings.xml powershell -NoProfile -Command "(Get-Content android\app\src\main\res\values\strings.xml -Raw).Replace('>Training<','>Garmin<') | Set-Content android\app\src\main\res\values\strings.xml -Encoding UTF8"
 call npx cap sync android || goto :fail
 
 echo [5/5] Compiling the APK...

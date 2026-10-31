@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Camera, Check, Clock, Loader2, Pencil, Pin, Trash2, X, CalendarDays, Copy, ChevronLeft, Image as ImageIcon } from "lucide-react";
 import { useOwner } from "@/lib/owner";
+import { useBackToClose } from "@/lib/useBackClose";
 import {
   MANUAL_CATEGORIES,
   ManualCategory,
@@ -36,6 +37,22 @@ interface Props {
   onChanged: () => void;
 }
 
+/** The 7 days ending the day before `iso` (quick picks for "I also did it on…"). */
+function lastDays(iso: string, n: number): string[] {
+  const base = new Date(iso + "T12:00:00");
+  const out: string[] = [];
+  for (let i = 1; i <= n; i++) {
+    const d = new Date(base);
+    d.setDate(base.getDate() - i);
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
+  }
+  return out;
+}
+
+function dayChip(iso: string): string {
+  return new Date(iso + "T12:00:00").toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
+}
+
 export default function ManualSessionModal({ open, sessionId, defaultDate, onClose, onChanged }: Props) {
   const [mode, setMode] = useState<"view" | "edit">("edit");
   const { owner } = useOwner();
@@ -47,6 +64,8 @@ export default function ManualSessionModal({ open, sessionId, defaultDate, onClo
   const [category, setCategory] = useState<ManualCategory>("therapy");
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(defaultDate || localISODate());
+  // extra days for the same session (create mode only)
+  const [extraDates, setExtraDates] = useState<string[]>([]);
   const [time, setTime] = useState("");
   const [duration, setDuration] = useState<string>("");
   const [description, setDescription] = useState("");
@@ -70,6 +89,7 @@ export default function ManualSessionModal({ open, sessionId, defaultDate, onClo
     setPicking(false);
     setFilter("");
     setRenaming(null);
+    setExtraDates([]);
     if (sessionId) {
       setMode("view");
       setLoading(true);
@@ -99,6 +119,8 @@ export default function ManualSessionModal({ open, sessionId, defaultDate, onClo
       fetchManualTemplates().then(setTemplates).catch(() => setTemplates([]));
     }
   }, [open, sessionId, defaultDate]);
+
+  useBackToClose(open, onClose);
 
   // Lock background scroll
   useEffect(() => {
@@ -206,7 +228,18 @@ export default function ManualSessionModal({ open, sessionId, defaultDate, onClo
       if (existing) {
         await updateManualSession(existing.id, payload);
       } else {
-        await createManualSession(payload);
+        const first = await createManualSession(payload);
+        // same session on other days: the photo is copied server-side, not re-uploaded
+        const hasPhoto = (photoChanged && !!photo) || (!photoChanged && copyFrom != null);
+        for (const d of extraDates.filter((x) => x && x !== date)) {
+          await createManualSession({
+            ...payload,
+            session_date: d,
+            photo_data: null,
+            remove_photo: false,
+            copy_photo_from: hasPhoto ? first.id : null,
+          });
+        }
       }
       onChanged();
       onClose();
@@ -457,6 +490,51 @@ export default function ManualSessionModal({ open, sessionId, defaultDate, onClo
                 <Field label="Date" className="col-span-3 sm:col-span-1">
                   <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input" />
                 </Field>
+                {!existing && (
+                  <div className="col-span-3 space-y-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Also on (same session)</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {lastDays(date, 7).map((d) => {
+                        const on = extraDates.includes(d);
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => setExtraDates((p) => (on ? p.filter((x) => x !== d) : [...p, d]))}
+                            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                              on ? "border-violet-400/60 bg-violet-500/20 text-violet-200" : "border-line text-gray-400 hover:text-white"
+                            }`}
+                          >
+                            {dayChip(d)}
+                          </button>
+                        );
+                      })}
+                      <input
+                        type="date"
+                        aria-label="Add another day"
+                        value=""
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          if (v && v !== date) setExtraDates((p) => (p.includes(v) ? p : [...p, v]));
+                        }}
+                        className="input !w-auto !py-1 text-xs"
+                      />
+                    </div>
+                    {extraDates.filter((d) => !lastDays(date, 7).includes(d)).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {extraDates.filter((d) => !lastDays(date, 7).includes(d)).sort().map((d) => (
+                          <button key={d} type="button" onClick={() => setExtraDates((p) => p.filter((x) => x !== d))}
+                            className="rounded-lg border border-violet-400/60 bg-violet-500/20 px-2.5 py-1 text-xs font-semibold text-violet-200">
+                            {dayChip(d)} ×
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {extraDates.length > 0 && (
+                      <p className="text-[11px] text-gray-500">Will be logged on {extraDates.length + 1} days.</p>
+                    )}
+                  </div>
+                )}
                 <Field label="Time (optional)" className="col-span-3 sm:col-span-1">
                   <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="input" />
                 </Field>

@@ -27,7 +27,7 @@ module.exports = {
         fadeIn: "fadeIn 0.2s ease-out",
         scaleUp: "scaleUp 0.18s ease-out",
         slideUp: "slideUp 0.22s ease-out",
-        fadeUp: "fadeUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) both",
+        fadeUp: "fadeUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards",
         shimmer: "shimmer 1.8s linear infinite",
       },
       colors: {

@@ -10,6 +10,7 @@ import {
   MediaCandidate,
 } from "@/lib/api";
 import { useOwner } from "@/lib/owner";
+import { useBackToClose } from "@/lib/useBackClose";
 
 /**
  * Animated demo stored by our backend (ExerciseDB GIF, or free-exercise-db photos animated)
@@ -145,6 +146,7 @@ function MediaPicker({
   onClose: () => void;
   onPicked: () => void;
 }) {
+  useBackToClose(true, onClose);
   const [q, setQ] = useState(exerciseName);
   const [results, setResults] = useState<MediaCandidate[] | null>(null);
   const [loading, setLoading] = useState(false);

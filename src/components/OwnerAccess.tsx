@@ -185,7 +185,7 @@ export function VisitorWelcome() {
         <X className="w-4 h-4" />
       </button>
       <span className="text-xs font-bold uppercase tracking-wider text-sky-300">Welcome 👋</span>
-      <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-white">Esteban Training</h1>
+      <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-white">Garmin</h1>
       <p className="mt-2 max-w-2xl text-sm text-gray-300 leading-relaxed">
         This is Esteban&apos;s training log, synced automatically from his Garmin watch. Here you&apos;ll find every gym
         day and run, the loads and reps of each exercise, how they&apos;ve progressed over time and what&apos;s coming
