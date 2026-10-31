@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, Suspense } from "react";
+import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { createPortal } from "react-dom";
 import {
   Footprints,
   Trophy,
@@ -113,6 +114,7 @@ function RunningAnalyticsContent() {
             setModalBracket(match || null);
           } else {
             setModalBracket(null);
+            pushedBracket.current = false;
           }
         }
       }
@@ -121,22 +123,30 @@ function RunningAnalyticsContent() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, [data]);
 
+  const pushedBracket = useRef(false);
+
   const openBracketModal = (b: DistanceBracketItem) => {
     setModalBracket(b);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       url.searchParams.set("bracket", b.bracket);
       window.history.pushState(null, "", url.toString());
+      pushedBracket.current = true;
     }
   };
 
   const closeBracketModal = () => {
-    setModalBracket(null);
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("bracket");
-      window.history.pushState(null, "", url.toString());
+    if (typeof window === "undefined") return;
+    if (pushedBracket.current) {
+      // we pushed an entry when opening: pop it (the popstate listener clears the modal)
+      pushedBracket.current = false;
+      window.history.back();
+      return;
     }
+    setModalBracket(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("bracket");
+    window.history.replaceState(null, "", url.toString());
   };
 
   // Close modal on Escape key (only while it is open)
@@ -518,14 +528,14 @@ function RunningAnalyticsContent() {
       </div>
 
       {/* POP-UP MODAL FOR DISTANCE BRACKET RUNS */}
-      {modalBracket && (
+      {modalBracket && typeof document !== "undefined" && createPortal(
         <div
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fadeIn"
           onClick={closeBracketModal}
         >
           {/* Modal Container */}
           <div
-            className="bg-surface border border-sky-500/40 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-scaleUp"
+            className="bg-surface border border-sky-500/40 rounded-2xl max-w-4xl w-full max-h-[85dvh] min-h-0 flex flex-col shadow-2xl overflow-hidden animate-scaleUp"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -560,7 +570,7 @@ function RunningAnalyticsContent() {
             </div>
 
             {/* Modal Body: Scrollable Runs List */}
-            <div className="p-3 sm:p-5 overflow-y-auto overscroll-contain space-y-2">
+            <div className="p-3 sm:p-5 overflow-y-auto overscroll-contain space-y-2 min-h-0 flex-1">
               {(modalBracket.runs || []).map((r) => (
                 <RunCard
                   key={r.id}
@@ -583,7 +593,8 @@ function RunningAnalyticsContent() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* 4. TRAINING LOAD & WORKLOAD PROGRESSION (WEEKLY & MONTHLY) */}

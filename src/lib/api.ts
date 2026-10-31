@@ -898,7 +898,53 @@ export interface WorkoutPushLog {
   summary: { changes: WorkoutPushChange[] } | null;
 }
 
-export async function pushWorkoutToGarmin(input: { date?: string; split?: string; dry_run?: boolean }): Promise<WorkoutPushResult> {
+/** Edits made in the app before sending: weights always in lb. */
+export interface RoutineOverrides {
+  remove?: string[];
+  edit?: Record<string, { sets?: number; reps?: number; weight?: number }>;
+  add?: { category: string; exercise: string; sets: number; reps: number; weight: number }[];
+}
+
+export interface LibraryExercise {
+  key: string;
+  name: string;
+  category: string;
+  exercise: string;
+  group: string;
+  has_media: boolean;
+  media_name: string | null;
+}
+
+export interface LibraryStatus {
+  total: number;
+  done: number;
+  with_media: number;
+  remaining: number;
+}
+
+export async function searchLibrary(q: string, group?: string): Promise<{ groups: string[]; results: LibraryExercise[]; status: LibraryStatus }> {
+  const p = new URLSearchParams({ q });
+  if (group) p.set("group", group);
+  const res = await apiFetch(`${API_BASE}/exercise-library/search?${p}`, { cache: "no-store" });
+  return jsonOrThrow(res, "Failed to search exercises");
+}
+
+export async function matchLibrary(): Promise<LibraryStatus & { catalog_ready: number }> {
+  const res = await apiFetch(`${API_BASE}/exercise-library/match?budget=8`, { method: "POST" });
+  return jsonOrThrow(res, "Failed to match exercises");
+}
+
+/** Called when an exercise is added to a routine: creates it and loads its demo. */
+export async function loadLibraryMedia(category: string, exercise: string): Promise<{ exercise_id: number; name: string; image_url: string | null }> {
+  const res = await apiFetch(`${API_BASE}/exercise-library/media`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ category, exercise }),
+  });
+  return jsonOrThrow(res, "Failed to load the exercise demo");
+}
+
+export async function pushWorkoutToGarmin(input: { date?: string; split?: string; dry_run?: boolean; overrides?: RoutineOverrides }): Promise<WorkoutPushResult> {
   const res = await apiFetch(`${API_BASE}/garmin/workouts/push`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

@@ -12,6 +12,7 @@ import {
   Dumbbell,
   Footprints,
   PartyPopper,
+  Pencil,
   RotateCcw,
   Watch,
 } from "lucide-react";
@@ -33,6 +34,7 @@ import {
   localISODate,
 } from "@/lib/api";
 import { useOwner } from "@/lib/owner";
+import RoutineEditor, { EMPTY_ROUTINE, isEdited, toOverrides, type RoutineState } from "@/components/RoutineEditor";
 import { Badge, ErrorState, Notice, PageHeader, SectionHeader, Segmented, Skeleton, Spinner, cx } from "@/components/ui";
 
 /* ------------------------------------------------------------------ */
@@ -44,6 +46,9 @@ function TodayContent() {
   const [data, setData] = useState<TodayPlanResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { owner: isOwner } = useOwner();
+  const [editing, setEditing] = useState(false);
+  const [routine, setRoutine] = useState<RoutineState>(EMPTY_ROUTINE);
 
   const load = useCallback(async (s?: string) => {
     try {
@@ -61,6 +66,12 @@ function TodayContent() {
   useEffect(() => {
     load(split);
   }, [split, load]);
+
+  // a different session starts again from its own plan
+  useEffect(() => {
+    setRoutine(EMPTY_ROUTINE);
+    setEditing(false);
+  }, [data?.plan?.split]);
 
   const choose = (key: string) => {
     setSplit(key);
@@ -162,7 +173,7 @@ function TodayContent() {
             </div>
 
             {plan && plan.exercises.length > 0 && (
-              <GarminPush split={plan.split} label={plan.label} defaultTomorrow={trainedToday} />
+              <GarminPush split={plan.split} label={plan.label} defaultTomorrow={trainedToday} exercises={plan.exercises} routine={routine} />
             )}
           </section>
 
@@ -198,13 +209,33 @@ function TodayContent() {
               <SectionHeader
                 title="Exercises"
                 hint={main.length > 0 ? `${main.length} exercises · targets are based on your last sessions` : undefined}
+                action={
+                  isOwner && plan.exercises.length > 0 ? (
+                    <button onClick={() => setEditing((v) => !v)} className="btn-ghost">
+                      <Pencil className="h-4 w-4" />
+                      {editing ? "Done" : "Edit routine"}
+                    </button>
+                  ) : undefined
+                }
               />
 
-              {main.map((ex) => (
-                <ExerciseTarget key={ex.exercise_id} ex={ex} />
-              ))}
+              {editing && isOwner ? (
+                <div className="space-y-2">
+                  <RoutineEditor plan={plan.exercises} value={routine} onChange={setRoutine} />
+                  {isEdited(routine) && (
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-xs text-orange-200">Your changes are sent with &ldquo;Send&rdquo; below.</p>
+                      <button onClick={() => setRoutine(EMPTY_ROUTINE)} className="text-xs font-semibold text-gray-400 underline">
+                        Reset
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                main.map((ex) => <ExerciseTarget key={ex.exercise_id} ex={ex} />)
+              )}
 
-              {extra.length > 0 && (
+              {!editing && extra.length > 0 && (
                 <div className="space-y-2 pt-2">
                   <p className="eyebrow px-1">Also in this routine · skipped last time</p>
                   {extra.map((ex) => (
@@ -434,7 +465,7 @@ function WeekStrip({ days, unscheduled }: { days: WeekPlanDay[]; unscheduled: st
 /* ------------------------------------------------------------------ */
 /* Send to Garmin                                                      */
 /* ------------------------------------------------------------------ */
-function GarminPush({ split, label, defaultTomorrow }: { split: string; label: string; defaultTomorrow: boolean }) {
+function GarminPush({ split, label, defaultTomorrow, exercises, routine }: { split: string; label: string; defaultTomorrow: boolean; exercises: PlanExercise[]; routine: RoutineState }) {
   const [when, setWhen] = useState<"today" | "tomorrow">(defaultTomorrow ? "tomorrow" : "today");
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<WorkoutPushResult | null>(null);
@@ -458,7 +489,7 @@ function GarminPush({ split, label, defaultTomorrow }: { split: string; label: s
       setError(null);
       setResult(null);
       const day = new Date(Date.now() + (when === "tomorrow" ? 86400000 : 0));
-      setResult(await pushWorkoutToGarmin({ date: localISODate(day), split }));
+      setResult(await pushWorkoutToGarmin({ date: localISODate(day), split, overrides: toOverrides(exercises, routine) }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not send to Garmin");
     } finally {
@@ -505,6 +536,8 @@ function GarminPush({ split, label, defaultTomorrow }: { split: string; label: s
           </button>
         </div>
       </div>
+
+      {isEdited(routine) && <Notice tone="amber">Sending with your edits (added, removed or changed exercises).</Notice>}
 
       {error && (
         <Notice tone="rose">

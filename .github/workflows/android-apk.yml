@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
     paths:
-      - capacitor.config.json
+      - capacitor.config.js
       - capacitor-www/**
       - public/icons/**
       - .github/workflows/android-apk.yml
@@ -38,11 +38,15 @@ jobs:
         run: |
           mkdir -p assets
           cp public/icons/icon-512.png assets/icon-only.png
-          cp public/icons/icon-foreground.png assets/icon-foreground.png
-          cp public/icons/icon-background.png assets/icon-background.png
+          cp public/icons/maskable-512.png assets/icon-foreground.png
+          cp public/icons/maskable-512.png assets/icon-background.png
           npx capacitor-assets generate --android --splashBackgroundColor "#090B10" || true
+          cp -r android-res/res/. android/app/src/main/res/
+          cp android-res/MainActivity.java android/app/src/main/java/com/esteban/training/MainActivity.java
 
       - run: npx cap sync android
+        env:
+          OWNER_KEY: ${{ secrets.OWNER_KEY }}   # optional: repository secret to build an already-linked APK
 
       - name: Build the APK
         working-directory: android
