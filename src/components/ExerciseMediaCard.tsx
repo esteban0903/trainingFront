@@ -178,7 +178,7 @@ function MediaPicker({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center" onClick={onClose}>
+    <div className="pb-safe fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center" onClick={onClose}>
       <div
         className="w-full sm:max-w-2xl max-h-[90vh] overflow-y-auto overscroll-contain bg-surface border border-orange-500/30 rounded-t-3xl sm:rounded-2xl p-4 sm:p-5 space-y-3"
         onClick={(e) => e.stopPropagation()}

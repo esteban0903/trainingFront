@@ -267,7 +267,7 @@ export default function ManualSessionModal({ open, sessionId, defaultDate, onClo
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center animate-fadeIn"
+      className="pb-safe fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center animate-fadeIn"
       onClick={onClose}
     >
       <div

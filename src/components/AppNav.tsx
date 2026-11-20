@@ -86,7 +86,7 @@ export function MobileNav() {
     <nav
       className="fixed inset-x-3 z-50 rounded-3xl border border-white/10 bg-canvas-2/80 shadow-float backdrop-blur-2xl md:hidden"
       aria-label="Main"
-      style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+      style={{ bottom: "max(0.75rem, var(--safe-bottom))" }}
     >
       <ul className="mx-auto flex max-w-md items-stretch justify-around px-1.5 py-1.5">
         {items.map(({ href, label, icon: Icon, match }) => {

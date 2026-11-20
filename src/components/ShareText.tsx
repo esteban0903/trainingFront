@@ -34,7 +34,7 @@ export function ShareTextSheet({ title, text, loading, error, onClose }: {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex animate-fadeIn items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center" onClick={onClose}>
+    <div className="pb-safe fixed inset-0 z-[60] flex animate-fadeIn items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center" onClick={onClose}>
       <div className="flex max-h-[92vh] w-full animate-slideUp flex-col rounded-t-3xl border border-emerald-500/25 bg-surface shadow-2xl sm:max-w-lg sm:rounded-2xl"
            onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5">

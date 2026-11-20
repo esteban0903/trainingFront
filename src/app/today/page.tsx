@@ -239,6 +239,12 @@ function TodayContent() {
               </Notice>
             </Link>
           )}
+          {plan?.rest_suggested && (
+            <Notice tone="rose" icon={<PartyPopper className="h-5 w-5" />}>
+              <strong className="font-semibold">Better rest today.</strong> Everything points to very high fatigue. If you train anyway,
+              only the first exercises below, light; the rest are skipped (also on your watch).
+            </Notice>
+          )}
           {plan?.load_context && (plan.load_context.notes.length > 0 || plan.load_context.signals) && <LoadBanner ctx={plan.load_context} />}
 
           {/* Exercises */}
@@ -363,7 +369,7 @@ function ExerciseTarget({ ex, compact = false }: { ex: PlanExercise; compact?: b
   const injury = sug.injury_adjustment;
   const action =
     sug.action === "SKIP"
-      ? { tone: "rose" as const, text: "Skip (injury)" }
+      ? { tone: "rose" as const, text: sug.fatigue_skip ? "Skip (tired)" : "Skip (injury)" }
       : injury
       ? { tone: "rose" as const, text: `Injury ~${Math.round((injury.factor ?? 1) * 100)}%` }
       : sug.action === "INCREASE_WEIGHT"
@@ -410,7 +416,9 @@ function ExerciseTarget({ ex, compact = false }: { ex: PlanExercise; compact?: b
           </span>
           <span className="tabular block truncate text-xs text-orange-200">
             {sug.action === "SKIP"
-              ? `Injury: ${injury?.label ?? "rest the area"}`
+              ? sug.fatigue_skip
+                ? "Very tired: shorter session"
+                : `Injury: ${injury?.label ?? "rest the area"}`
               : sug.set_plan && sug.set_plan.length
               ? `${sug.set_plan.map((x) => x.reps).join("-")} reps`
               : `${sug.suggested_sets} × ${sug.suggested_reps} reps`}

@@ -623,6 +623,8 @@ export interface PlanSuggestion {
   };
   days_since_last?: number | null;
   comeback?: { days_off?: number; factor?: number; pre_break_weight?: number; ramp_back_to?: number };
+  /** skipped because everything is very heavy today (not an injury) */
+  fatigue_skip?: boolean;
   /** today's target set by set (back-off / drop sets included) */
   set_plan?: Array<{ weight: number; reps: number }>;
   injury_adjustment?: {
@@ -707,6 +709,8 @@ export interface TodayPlanResponse {
     label: string;
     emoji: string;
     load_context?: LoadContext;
+    /** fatigue is extreme: resting is the suggestion (if he trains, only the main lifts) */
+    rest_suggested?: boolean;
     reference_session: {
       activity_id: number;
       date: string;

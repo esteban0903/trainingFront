@@ -267,7 +267,7 @@ function LibraryPicker({ onPick, onClose }: { onPick: (e: LibraryExercise) => vo
   }, [remaining > 0]);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center" onClick={onClose}>
+    <div className="pb-safe fixed inset-0 z-[70] flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center" onClick={onClose}>
       <div
         className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-orange-500/30 bg-surface shadow-2xl sm:max-w-xl sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}

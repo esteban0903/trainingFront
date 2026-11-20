@@ -354,7 +354,7 @@ function NewInjurySheet({
   const title = zoneInfo?.label ?? REGION_LABELS[region] ?? region;
 
   return (
-    <div className="fixed inset-0 z-[60] flex animate-fadeIn items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center" onClick={onClose}>
+    <div className="pb-safe fixed inset-0 z-[60] flex animate-fadeIn items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center" onClick={onClose}>
       <div
         className="max-h-[92vh] w-full animate-slideUp overflow-y-auto overscroll-contain rounded-t-3xl border border-rose-500/25 bg-surface shadow-2xl sm:max-w-lg sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}

@@ -423,7 +423,7 @@ function EditRunSheet({ date, onClose, onSaved }: { date: string; onClose: () =>
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex animate-fadeIn items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center" onClick={onClose}>
+    <div className="pb-safe fixed inset-0 z-[60] flex animate-fadeIn items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center" onClick={onClose}>
       <div className="max-h-[92vh] w-full animate-slideUp overflow-y-auto overscroll-contain rounded-t-3xl border border-orange-500/25 bg-surface shadow-2xl sm:max-w-lg sm:rounded-2xl"
            onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-surface/95 px-4 py-3.5 backdrop-blur">

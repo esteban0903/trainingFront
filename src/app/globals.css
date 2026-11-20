@@ -3,6 +3,9 @@
 @tailwind utilities;
 
 :root {
+  /* bottom space taken by the phone's own buttons (3-button bar / gesture bar).
+     The Android app can report 0 while drawing behind them: PwaRegister sets a fallback. */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   --foreground: #f1f3f7;
   --background: #090b10;
 }
@@ -168,4 +171,9 @@ body {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* keeps buttons at the bottom of a sheet above the phone's navigation buttons */
+.pb-safe {
+  padding-bottom: max(0.75rem, var(--safe-bottom));
 }

@@ -8,6 +8,17 @@ export default function PwaRegister() {
   const [offline, setOffline] = useState(false);
 
   useEffect(() => {
+    // Android app (WebView): if the real inset isn't reported, leave room for the 3-button bar.
+    try {
+      const probe = document.createElement("div");
+      probe.style.cssText = "position:fixed;bottom:0;height:0;padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden";
+      document.body.appendChild(probe);
+      const inset = parseFloat(getComputedStyle(probe).paddingBottom) || 0;
+      probe.remove();
+      const ua = navigator.userAgent || "";
+      const androidApp = /Android/.test(ua) && (/; wv\)/.test(ua) || !!(window as unknown as { Capacitor?: unknown }).Capacitor);
+      if (inset < 1 && androidApp) document.documentElement.style.setProperty("--safe-bottom", "48px");
+    } catch {}
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
