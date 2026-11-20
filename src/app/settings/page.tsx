@@ -18,7 +18,8 @@ import { OwnerAccessCard } from "@/components/OwnerAccess";
 import { AutoSendRunningToggle } from "@/components/RunSessions";
 import { useOwner } from "@/lib/owner";
 import { Badge, Card, CardHeader, Notice, PageHeader } from "@/components/ui";
-import RotationCard from "@/components/RotationCard";
+import WeekScheduleCard from "@/components/WeekScheduleCard";
+import { RunTargetsSettingsCard } from "@/components/RunTargets";
 import PhotosCard from "@/components/PhotosCard";
 
 export default function SettingsPage() {
@@ -211,7 +212,8 @@ export default function SettingsPage() {
       </Card>
 
       <AutoSendRunningToggle />
-      {owner && <RotationCard />}
+      {owner && <WeekScheduleCard />}
+      {owner && <RunTargetsSettingsCard />}
       {owner && <PhotosCard />}
 
       <Card>

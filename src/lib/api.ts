@@ -592,7 +592,7 @@ export interface PlanSessionSummary {
 }
 
 export interface PlanSuggestion {
-  action: "INCREASE_WEIGHT" | "ADD_REPS" | "HOLD" | "RETRY_WEIGHT" | "DELOAD";
+  action: "INCREASE_WEIGHT" | "ADD_REPS" | "HOLD" | "RETRY_WEIGHT" | "DELOAD" | "SKIP";
   headline: string;
   suggested_weight: number;
   suggested_sets: number;
@@ -607,6 +607,33 @@ export interface PlanSuggestion {
     best_date: string | null;
     sessions_at_current_weight: number;
     e1rm_change_pct: number | null;
+    /** everything ever done on the exercise */
+    all_time?: {
+      sessions: number;
+      first_date: string;
+      max_weight: number;
+      max_weight_reps: number;
+      max_weight_date: string;
+      min_weight: number;
+      min_weight_date: string;
+      best_e1rm: number;
+      best_e1rm_date: string;
+      last_90d_vs_before_pct: number | null;
+    } | null;
+  };
+  days_since_last?: number | null;
+  comeback?: { days_off?: number; factor?: number; pre_break_weight?: number; ramp_back_to?: number };
+  /** today's target set by set (back-off / drop sets included) */
+  set_plan?: Array<{ weight: number; reps: number }>;
+  injury_adjustment?: {
+    injury_id: number;
+    zone: string;
+    label: string;
+    phase: number;
+    phase_label: string;
+    skip: boolean;
+    factor: number | null;
+    original: { action: string; weight: number; reps: string };
   };
   running_adjustment?: {
     level: LoadLevel;
@@ -624,6 +651,10 @@ export interface LoadContext {
   level: LoadLevel;
   label: string;
   notes: string[];
+  /** which watch data went into today's loads (names only) */
+  signals?: { watch_data: string[]; watch_day: string | null; missing_watch_data: boolean };
+  /** active injuries that change today's exercises */
+  injuries?: Array<{ id: number; label: string; phase: number; phase_label: string; running: string | null; checkin_due: boolean }>;
 }
 
 export interface PlanExercise {
@@ -664,6 +695,10 @@ export interface TodayPlanResponse {
   days_left_in_week: number;
   trained_today: { id: number; name: string; split: string | null }[];
   selected_split: string | null;
+  /** "schedule" = fixed week (Mon..Sun) from Settings, "rotation" = rolling order */
+  mode?: "schedule" | "rotation";
+  schedule?: Array<string | null> | null;
+  rest_day?: boolean;
   week?: WeekPlanDay[];
   unscheduled?: string[];
   run_today?: RunEntry | null;
@@ -1254,4 +1289,230 @@ export interface MediaFillResult {
 export async function fillExerciseMedia(maxItems = 6): Promise<MediaFillResult> {
   const res = await apiFetch(`${API_BASE}/media/fill?max_items=${maxItems}`, { method: "POST" });
   return jsonOrThrow(res, "Could not download animations");
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Injuries (body map, phased return plan, check-ins)                  */
+/* ------------------------------------------------------------------ */
+export type InjuryView = "front" | "back";
+export type InjuryAnswer = "better" | "same" | "worse" | "healed";
+
+export interface InjuryZone {
+  key: string;
+  label: string;
+  region: string;
+  view: InjuryView;
+  sides: "lr" | "mid";
+}
+
+export interface InjuryCatalog {
+  zones: InjuryZone[];
+  pain_types: Array<{ key: string; label: string; emoji: string; hint: string }>;
+  severities: Array<{ key: string; label: string; hint: string }>;
+  phases: Array<{ phase: number; label: string; summary: string }>;
+  answers: Array<{ key: InjuryAnswer; label: string; emoji: string }>;
+}
+
+export interface Injury {
+  id: number;
+  zone: string;
+  side: "left" | "right" | null;
+  label: string;
+  zone_label: string;
+  region: string | null;
+  pain_type: string;
+  pain_label: string;
+  severity: "mild" | "moderate" | "strong";
+  status: "active" | "resolved";
+  phase: number;
+  phase_label: string;
+  phase_summary: string;
+  started_on: string;
+  days_since_start: number;
+  next_checkin: string | null;
+  checkin_due: boolean;
+  see_professional: boolean;
+  tip: string | null;
+  running: string | null;
+  note: string | null;
+  resolved_on: string | null;
+  checkins: Array<{ day: string; answer: InjuryAnswer; phase_before: number; phase_after: number }>;
+  affected_exercises?: Array<{ exercise_id: number; name: string; muscle_group: string | null; skip: boolean; percent: number | null }>;
+}
+
+export interface InjuriesResponse {
+  today: string;
+  active: Injury[];
+  resolved: Injury[];
+  due: number[];
+}
+
+let injuryCatalogCache: Promise<InjuryCatalog> | null = null;
+
+export function fetchInjuryCatalog(): Promise<InjuryCatalog> {
+  if (!injuryCatalogCache) {
+    injuryCatalogCache = apiFetch(`${API_BASE}/injuries/catalog`)
+      .then((r) => jsonOrThrow(r, "Could not load the body zones"))
+      .catch((e) => {
+        injuryCatalogCache = null;
+        throw e;
+      });
+  }
+  return injuryCatalogCache;
+}
+
+export async function fetchInjuries(): Promise<InjuriesResponse> {
+  const res = await apiFetch(`${API_BASE}/injuries`, { cache: "no-store" });
+  return jsonOrThrow(res, "Could not load injuries");
+}
+
+export async function createInjury(input: {
+  zone: string;
+  side: "left" | "right" | null;
+  pain_type: string;
+  severity: string;
+  note?: string;
+  /** YYYY-MM-DD, when it started if it's logged late */
+  started_on?: string;
+}): Promise<Injury> {
+  const res = await apiFetch(`${API_BASE}/injuries`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return jsonOrThrow(res, "Could not save the injury");
+}
+
+export async function injuryCheckin(id: number, answer: InjuryAnswer, note?: string): Promise<InjuriesResponse> {
+  const res = await apiFetch(`${API_BASE}/injuries/${id}/checkin`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ answer, note }),
+  });
+  return jsonOrThrow(res, "Could not save the check-in");
+}
+
+export async function resolveInjury(id: number): Promise<InjuriesResponse> {
+  const res = await apiFetch(`${API_BASE}/injuries/${id}/resolve`, { method: "POST" });
+  return jsonOrThrow(res, "Could not close the injury");
+}
+
+export async function deleteInjury(id: number): Promise<InjuriesResponse> {
+  const res = await apiFetch(`${API_BASE}/injuries/${id}`, { method: "DELETE" });
+  return jsonOrThrow(res, "Could not delete the injury");
+}
+
+
+// ---------------------------------------------------------------------------
+// Fixed training week (Settings): Monday..Sunday -> split or rest
+// ---------------------------------------------------------------------------
+export async function fetchWeekSchedule(): Promise<{ schedule: Array<string | null> | null; weekdays: string[]; available: RotationSplit[] }> {
+  const res = await apiFetch(`${API_BASE}/settings/schedule`, { cache: "no-store" });
+  return jsonOrThrow(res, "Failed to load the training week");
+}
+
+export async function saveWeekSchedule(schedule: Array<string | null> | null): Promise<Array<string | null> | null> {
+  const res = await apiFetch(`${API_BASE}/settings/schedule`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ schedule }),
+  });
+  return (await jsonOrThrow(res, "Failed to save the training week")).schedule;
+}
+
+// ---------------------------------------------------------------------------
+// Heart-rate / pace targets for runs (while he plans his own runs)
+// ---------------------------------------------------------------------------
+export type RunTargetType = "easy" | "long" | "tempo" | "intervals" | "recovery" | "race";
+type Range = { low: number; high: number };
+type PaceRange = { fast: number; slow: number };
+
+export interface RunTarget {
+  date: string;
+  weekday: string;
+  type: RunTargetType;
+  label: string;
+  base_type: RunTargetType;
+  from_pattern: boolean;
+  planned_title: string | null;
+  notes: string[];
+  hr: Range | null;
+  pace: PaceRange | null;
+  work: { pace: PaceRange | null; hr: Range | null } | null;
+  recovery: { hr: Range | null } | null;
+  strides: boolean;
+  mode: "hr" | "pace" | "both" | "none";
+  summary: string;
+}
+
+export async function fetchRunTargets(start?: string, end?: string): Promise<{ enabled: boolean; targets: RunTarget[] }> {
+  const q = new URLSearchParams();
+  if (start) q.set("start", start);
+  if (end) q.set("end", end);
+  const res = await apiFetch(`${API_BASE}/running/targets?${q.toString()}`, { cache: "no-store" });
+  return jsonOrThrow(res, "Could not load the run targets");
+}
+
+export interface RunTargetSettings {
+  enabled: boolean;
+  pattern: Record<string, string | null>;
+  types?: string[];
+}
+
+export async function fetchRunTargetSettings(): Promise<RunTargetSettings> {
+  const res = await apiFetch(`${API_BASE}/settings/run-targets`, { cache: "no-store" });
+  return jsonOrThrow(res, "Could not load the run settings");
+}
+
+export async function saveRunTargetSettings(s: Partial<RunTargetSettings>): Promise<RunTargetSettings> {
+  const res = await apiFetch(`${API_BASE}/settings/run-targets`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(s),
+  });
+  return jsonOrThrow(res, "Could not save the run settings");
+}
+
+export function fmtPace(sec: number | null | undefined): string {
+  if (!sec) return "—";
+  const s = Math.round(sec);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+// ---------------------------------------------------------------------------
+// Edit / move a saved run session, WhatsApp summaries
+// ---------------------------------------------------------------------------
+export async function fetchRunSessionText(date: string): Promise<string> {
+  const res = await apiFetch(`${API_BASE}/running/sessions/${date}/text`, { cache: "no-store" });
+  return (await jsonOrThrow(res, "Could not load the session")).text;
+}
+
+export async function editRunSession(date: string, text: string, send?: boolean): Promise<PlannedRun> {
+  const res = await apiFetch(`${API_BASE}/running/sessions/${date}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, send }),
+  });
+  return jsonOrThrow(res, "Could not save the session");
+}
+
+export async function moveRunSession(date: string, to: string): Promise<PlannedRun> {
+  const res = await apiFetch(`${API_BASE}/running/sessions/${date}/move`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ to }),
+  });
+  return jsonOrThrow(res, "Could not move the session");
+}
+
+export async function exportRunText(activityId: number | string): Promise<string> {
+  const res = await apiFetch(`${API_BASE}/running/export/activity/${activityId}`, { cache: "no-store" });
+  return (await jsonOrThrow(res, "Could not build the summary")).text;
+}
+
+export async function exportWeekText(date?: string): Promise<{ start: string; end: string; runs: number; text: string }> {
+  const q = date ? `?date=${date}` : "";
+  const res = await apiFetch(`${API_BASE}/running/export/week${q}`, { cache: "no-store" });
+  return jsonOrThrow(res, "Could not build the week summary");
 }

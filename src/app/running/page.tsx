@@ -1,5 +1,6 @@
 "use client";
 
+import { ExportWeekButton } from "@/components/RunExport";
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -290,9 +291,12 @@ function RunningAnalyticsContent() {
             Your performance and weekly workload. Tap a distance (3K, 4K, 5K…) to compare your best efforts, and watch the
             weekly and monthly load alerts based on the 10% rule.
           </p>
-          <Link href="/runs" className="btn-secondary btn-sm mt-3">
-            Plan your running days →
-          </Link>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href="/runs" className="btn-secondary btn-sm">
+              Plan your running days →
+            </Link>
+            <ExportWeekButton />
+          </div>
         </div>
 
         {/* Coach Status Badge */}

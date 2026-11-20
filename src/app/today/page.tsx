@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Dumbbell,
   Footprints,
+  HeartPulse,
   PartyPopper,
   Pencil,
   RotateCcw,
@@ -34,6 +35,9 @@ import {
   localISODate,
 } from "@/lib/api";
 import { useOwner } from "@/lib/owner";
+import { InjuryCheckinCard } from "@/components/InjuryCheckin";
+import { RunTargetsCard } from "@/components/RunTargets";
+import { fetchInjuries, type Injury as ActiveInjury } from "@/lib/api";
 import RoutineEditor, { EMPTY_ROUTINE, isEdited, toOverrides, type RoutineState } from "@/components/RoutineEditor";
 import { Badge, ErrorState, Notice, PageHeader, SectionHeader, Segmented, Skeleton, Spinner, cx } from "@/components/ui";
 
@@ -66,6 +70,14 @@ function TodayContent() {
   useEffect(() => {
     load(split);
   }, [split, load]);
+
+  // injury check-ins that are due ("how is it going?") show up here too
+  const [dueInjuries, setDueInjuries] = useState<ActiveInjury[]>([]);
+  useEffect(() => {
+    fetchInjuries()
+      .then((d) => setDueInjuries(d.active.filter((i) => i.checkin_due)))
+      .catch(() => setDueInjuries([]));
+  }, []);
 
   // a different session starts again from its own plan
   useEffect(() => {
@@ -129,7 +141,17 @@ function TodayContent() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="eyebrow text-orange-300">
-                      {selected?.is_suggested ? (trainedToday ? "Next in your rotation" : "Up next in your rotation") : "Your choice"}
+                      {data?.mode === "schedule"
+                        ? selected?.is_suggested
+                          ? "Today's session"
+                          : data?.rest_day && !selected
+                          ? "Rest day in your week"
+                          : "Your choice"
+                        : selected?.is_suggested
+                        ? trainedToday
+                          ? "Next in your rotation"
+                          : "Up next in your rotation"
+                        : "Your choice"}
                     </p>
                     <h2 className="mt-0.5 flex items-center gap-2 truncate text-2xl font-semibold tracking-tight text-white">
                       {plan?.label || "Rest day"}
@@ -154,7 +176,7 @@ function TodayContent() {
             {/* Rotation selector */}
             <div className="border-t border-line bg-canvas/40 p-2.5 sm:p-4">
               <div className="mb-2 flex items-center justify-between gap-3 px-1">
-                <span className="text-xs font-semibold text-gray-300">Rotation</span>
+                <span className="text-xs font-semibold text-gray-300">{data?.mode === "schedule" ? "Sessions" : "Rotation"}</span>
                 {selected && !selected.is_suggested && data?.suggested_split && (
                   <button onClick={() => choose(data.suggested_split!)} className="inline-flex items-center gap-1 text-xs font-semibold text-orange-300 hover:text-orange-200">
                     <RotateCcw className="h-3.5 w-3.5" /> Back to suggested
@@ -195,7 +217,29 @@ function TodayContent() {
               All {data!.total_splits} gym sessions are done this week. Rest, run, or pick any session above to repeat it.
             </Notice>
           )}
-          {plan?.load_context && plan.load_context.notes.length > 0 && <LoadBanner ctx={plan.load_context} />}
+          {dueInjuries.map((i) => (
+            <InjuryCheckinCard
+              key={i.id}
+              injury={i}
+              canEdit={isOwner}
+              onDone={(d) => {
+                setDueInjuries(d.active.filter((x) => x.checkin_due));
+                load(split);
+              }}
+            />
+          ))}
+          {plan?.load_context?.injuries && plan.load_context.injuries.length > 0 && (
+            <Link href="/injuries" className="block">
+              <Notice tone="rose" icon={<HeartPulse className="h-5 w-5" />}>
+                <strong className="font-semibold">Injury plan active</strong>:{" "}
+                {plan.load_context.injuries.map((i) => `${i.label} (${i.phase_label.toLowerCase()})`).join(", ")}. Exercises that load it are skipped or lighter today.
+                {plan.load_context.injuries.filter((i) => i.running).map((i) => (
+                  <span key={i.id} className="mt-0.5 block text-xs text-gray-300">🏃 {i.running}</span>
+                ))}
+              </Notice>
+            </Link>
+          )}
+          {plan?.load_context && (plan.load_context.notes.length > 0 || plan.load_context.signals) && <LoadBanner ctx={plan.load_context} />}
 
           {/* Exercises */}
           {loading && !data ? (
@@ -255,6 +299,7 @@ function TodayContent() {
 
         {/* ---------------- Side column ---------------- */}
         <aside className="space-y-5 lg:sticky lg:top-20">
+          <RunTargetsCard days={3} compact />
           {data?.week ? <WeekStrip days={data.week} unscheduled={data.unscheduled || []} /> : <Skeleton className="h-44" />}
         </aside>
       </div>
@@ -315,8 +360,13 @@ function ExerciseTarget({ ex, compact = false }: { ex: PlanExercise; compact?: b
   const repsLine = last.sets.length ? last.sets.map((s) => s.reps).join(" · ") : "—";
   const lighter = last.sets.some((s) => s.weight < last.weight);
 
+  const injury = sug.injury_adjustment;
   const action =
-    sug.action === "INCREASE_WEIGHT"
+    sug.action === "SKIP"
+      ? { tone: "rose" as const, text: "Skip (injury)" }
+      : injury
+      ? { tone: "rose" as const, text: `Injury ~${Math.round((injury.factor ?? 1) * 100)}%` }
+      : sug.action === "INCREASE_WEIGHT"
       ? { tone: "emerald" as const, text: `+${sug.increment ?? 5} lb` }
       : sug.action === "RETRY_WEIGHT"
       ? { tone: "sky" as const, text: "Retry weight" }
@@ -356,11 +406,20 @@ function ExerciseTarget({ ex, compact = false }: { ex: PlanExercise; compact?: b
         <div className="rounded-xl border border-orange-400/30 bg-orange-500/10 px-3 py-2">
           <span className="eyebrow block text-orange-300">Target today</span>
           <span className="tabular mt-0.5 block text-lg font-semibold leading-tight text-white">
-            {sug.suggested_weight > 0 ? `${fmtWeight(sug.suggested_weight)} lb` : "Bodyweight"}
+            {sug.action === "SKIP" ? "Skip today" : sug.suggested_weight > 0 ? `${fmtWeight(sug.suggested_weight)} lb` : "Bodyweight"}
           </span>
           <span className="tabular block truncate text-xs text-orange-200">
-            {sug.suggested_sets} × {sug.suggested_reps} reps
+            {sug.action === "SKIP"
+              ? `Injury: ${injury?.label ?? "rest the area"}`
+              : sug.set_plan && sug.set_plan.length
+              ? `${sug.set_plan.map((x) => x.reps).join("-")} reps`
+              : `${sug.suggested_sets} × ${sug.suggested_reps} reps`}
           </span>
+          {sug.set_plan && sug.set_plan.some((x) => x.weight !== sug.set_plan![0].weight) && (
+            <span className="tabular block truncate text-[11px] text-orange-200/80">
+              last {sug.set_plan.filter((x) => x.weight !== sug.set_plan![0].weight).map((x) => `${fmtWeight(x.weight)}×${x.reps}`).join(", ")}
+            </span>
+          )}
         </div>
       </div>
 
@@ -386,6 +445,13 @@ function ExerciseTarget({ ex, compact = false }: { ex: PlanExercise; compact?: b
               {hist.e1rm_change_pct !== null ? ` · strength ${hist.e1rm_change_pct >= 0 ? "+" : ""}${hist.e1rm_change_pct}%` : ""}
             </li>
           )}
+          {hist?.all_time && hist.all_time.sessions > 1 && (
+            <li className="text-gray-500">
+              All time ({hist.all_time.sessions} sessions since {fmtShortDate(hist.all_time.first_date)}): max{" "}
+              {fmtWeight(hist.all_time.max_weight)} lb × {hist.all_time.max_weight_reps} ({fmtShortDate(hist.all_time.max_weight_date)})
+              {" · "}min {fmtWeight(hist.all_time.min_weight)} lb
+            </li>
+          )}
           {lighter && <li className="text-gray-500">* some sets were done with less weight</li>}
           {last.warmup_sets > 0 && <li className="text-gray-500">{last.warmup_sets} warm-up sets not counted</li>}
         </ul>
@@ -402,16 +468,24 @@ const LOAD_TONE = { fresh: "emerald", caution: "amber", fatigued: "orange", heav
 function LoadBanner({ ctx }: { ctx: LoadContext }) {
   return (
     <Notice tone={LOAD_TONE[ctx.level]} icon={<Footprints className="h-5 w-5" />}>
-      <strong className="font-semibold">{ctx.label}</strong>: {ctx.notes.join(", ")}.
+      <strong className="font-semibold">{ctx.label}</strong>
+      {ctx.notes.length ? `: ${ctx.notes.join(", ")}.` : " — no fatigue signals today: normal progression."}
       <span className="mt-0.5 block text-xs text-gray-300">
         {ctx.level === "caution"
           ? "Loads as planned, leave 1-2 reps in reserve."
           : ctx.level === "fatigued"
-          ? "No weight increases today: same loads as last time."
+          ? "No weight increases today: hold your working weights."
           : ctx.level === "heavy"
-          ? "One step lighter on every exercise today."
+          ? "One lighter day: one step down and one set less. Your working weights don't change."
           : ""}
       </span>
+      {ctx.signals && (
+        <span className="mt-0.5 block text-[11px] text-gray-400">
+          {ctx.signals.missing_watch_data
+            ? "No recovery data from the watch for today (sync to include sleep, HRV, Body Battery)."
+            : `Watch data used${ctx.signals.watch_day ? ` (${ctx.signals.watch_day})` : ""}: ${ctx.signals.watch_data.join(", ")}.`}
+        </span>
+      )}
     </Notice>
   );
 }

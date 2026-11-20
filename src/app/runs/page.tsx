@@ -6,6 +6,8 @@ import { Footprints, Loader2 } from "lucide-react";
 import { fetchPlannedRuns, fetchRecentRunEffort, GymImpact, localISODate, PlannedRun, RecentRunEffort } from "@/lib/api";
 import { PlannedSessionsList, RunSessionsPaste } from "@/components/RunSessions";
 import { RecentRunsEffort } from "@/components/RunEffort";
+import { RunTargetsCard } from "@/components/RunTargets";
+import { ExportWeekButton } from "@/components/RunExport";
 import { useOwner } from "@/lib/owner";
 import { PageHeader } from "@/components/ui";
 
@@ -61,9 +63,12 @@ export default function RunPlanPage() {
           </>
         }
         actions={
-          <Link href="/running" className="btn-secondary btn-sm">
-            Running analytics →
-          </Link>
+          <>
+            <ExportWeekButton />
+            <Link href="/running" className="btn-secondary btn-sm">
+              Running analytics →
+            </Link>
+          </>
         }
       />
 
@@ -73,6 +78,7 @@ export default function RunPlanPage() {
 
       {message && <p className="text-xs text-gray-300">{message}</p>}
 
+      <RunTargetsCard days={7} />
       <PlannedSessionsList runs={plannedRows} owner={owner} onChanged={load} />
     </div>
   );

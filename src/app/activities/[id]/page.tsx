@@ -1,5 +1,6 @@
 "use client";
 
+import { ExportRunButton } from "@/components/RunExport";
 import { useCallback, useEffect, useState, use, Suspense } from "react";
 import Link from "next/link";
 import { RunEffortCard } from "@/components/RunEffort";
@@ -226,6 +227,9 @@ function ActivityDetailContent({ id }: { id: string }) {
       {/* ============================================================== */}
       {isRunning && activity.running && (
         <div className="space-y-8">
+          <div className="flex justify-end">
+            <ExportRunButton activityId={activity.id} />
+          </div>
           {/* Summary Metric Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-surface p-4 rounded-xl border border-line">

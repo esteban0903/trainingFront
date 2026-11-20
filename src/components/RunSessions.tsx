@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, ClipboardPaste, Eye, Loader2, Send, Trash2, Watch } from "lucide-react";
+import { AlertCircle, CalendarClock, CheckCircle2, ClipboardPaste, Eye, Loader2, Pencil, Send, Trash2, Watch, X } from "lucide-react";
+import { useBackToClose } from "@/lib/useBackClose";
 import {
   fetchAppSettings,
   PlannedRun,
@@ -12,6 +13,9 @@ import {
   sendRunSession,
   updateAppSettings,
   deleteRunSession,
+  editRunSession,
+  fetchRunSessionText,
+  moveRunSession,
 } from "@/lib/api";
 
 const EXAMPLE = `Martes 28/10 · Series
@@ -266,6 +270,23 @@ export function PlannedSessionsList({ runs, owner, onChanged }: { runs: PlannedR
     }
   };
 
+  const [editing, setEditing] = useState<string | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
+
+  const move = async (from: string, to: string) => {
+    if (!window.confirm(`Move this run from ${fmtDay(from)} to ${fmtDay(to)}? (on your watch too, if it was sent)`)) return;
+    try {
+      setMoving(from);
+      setError(null);
+      await moveRunSession(from, to);
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not move");
+    } finally {
+      setMoving(null);
+    }
+  };
+
   const send = async (date: string) => {
     try {
       setSending(date);
@@ -308,6 +329,27 @@ export function PlannedSessionsList({ runs, owner, onChanged }: { runs: PlannedR
                   {r.sent ? "Send again" : "Send"}
                 </button>
                 <button
+                  onClick={() => setEditing(r.date)}
+                  aria-label="Edit session"
+                  title="Edit (distance, steps, title, day)"
+                  className="inline-flex items-center gap-1 rounded-lg bg-white/[0.06] border border-line-strong text-gray-200 text-xs font-bold px-2.5 py-1"
+                >
+                  <Pencil className="w-3 h-3" /> Edit
+                </button>
+                <label
+                  title="Move to another day"
+                  className="relative inline-flex items-center gap-1 rounded-lg bg-white/[0.06] border border-line-strong text-gray-200 text-xs font-bold px-2.5 py-1 cursor-pointer"
+                >
+                  {moving === r.date ? <Loader2 className="w-3 h-3 animate-spin" /> : <CalendarClock className="w-3 h-3" />} Move
+                  <input
+                    type="date"
+                    aria-label="Move to day"
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                    defaultValue={r.date}
+                    onChange={(e) => e.target.value && e.target.value !== r.date && move(r.date, e.target.value)}
+                  />
+                </label>
+                <button
                   onClick={() => remove(r)}
                   disabled={deleting === r.date}
                   aria-label="Delete session"
@@ -322,6 +364,91 @@ export function PlannedSessionsList({ runs, owner, onChanged }: { runs: PlannedR
         />
       ))}
       {error && <p className="text-xs text-rose-300">{error}</p>}
+      {editing && (
+        <EditRunSheet
+          date={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            onChanged();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Edit a saved session as text (same format as pasting). Changing the date line moves it. */
+function EditRunSheet({ date, onClose, onSaved }: { date: string; onClose: () => void; onSaved: () => void }) {
+  useBackToClose(true, onClose);
+  const [text, setText] = useState<string>("");
+  const [loaded, setLoaded] = useState(false);
+  const [preview, setPreview] = useState<RunSession | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fetchRunSessionText(date)
+      .then((t) => {
+        setText(t);
+        setLoaded(true);
+      })
+      .catch((e) => setProblem(e.message));
+  }, [date]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const id = setTimeout(() => {
+      previewRunSessions(text)
+        .then((r) => {
+          setPreview(r.sessions[0] ?? null);
+          setProblem(r.sessions.length !== 1 ? "Keep exactly one session (its date line and its steps)." : null);
+        })
+        .catch((e) => setProblem(e.message));
+    }, 400);
+    return () => clearTimeout(id);
+  }, [text, loaded]);
+
+  const save = async () => {
+    setSaving(true);
+    setProblem(null);
+    try {
+      await editRunSession(date, text);
+      onSaved();
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "Could not save");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[60] flex animate-fadeIn items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center" onClick={onClose}>
+      <div className="max-h-[92vh] w-full animate-slideUp overflow-y-auto overscroll-contain rounded-t-3xl border border-orange-500/25 bg-surface shadow-2xl sm:max-w-lg sm:rounded-2xl"
+           onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-surface/95 px-4 py-3.5 backdrop-blur">
+          <span className="flex items-center gap-2 text-sm font-bold text-white"><Pencil className="h-4 w-4 text-orange-300" /> Edit run · {fmtDay(date)}</span>
+          <button type="button" onClick={onClose} className="rounded-xl p-2 text-gray-400 hover:bg-white/10" aria-label="Close"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="space-y-3 p-4">
+          <p className="text-xs text-gray-400">
+            Change distances, times, steps or the title. Change the date on the first line to move it. If it was on your watch, it is updated there too.
+          </p>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={Math.min(14, Math.max(6, text.split("\n").length + 1))}
+            spellCheck={false}
+            className="w-full rounded-xl border border-line-strong bg-canvas p-3 font-mono text-[13px] text-gray-100"
+            aria-label="Session text"
+          />
+          {preview && <SessionCard s={preview} />}
+          {problem && <p className="flex gap-1.5 text-xs text-rose-300"><AlertCircle className="h-3.5 w-3.5 shrink-0" /> {problem}</p>}
+          <button type="button" onClick={save} disabled={saving || !loaded || !preview || preview.ok === false || !!problem} className="btn-primary w-full">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save changes
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
