@@ -252,8 +252,9 @@ export function PlannedSessionsList({ runs, owner, onChanged }: { runs: PlannedR
   const [sending, setSending] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
   const withSession = runs.filter((r) => r.session);
-  if (!withSession.length) return null;
 
   const remove = async (r: PlannedRun) => {
     const where = r.sent ? " from the app and from your watch" : "";
@@ -269,9 +270,6 @@ export function PlannedSessionsList({ runs, owner, onChanged }: { runs: PlannedR
       setDeleting(null);
     }
   };
-
-  const [editing, setEditing] = useState<string | null>(null);
-  const [moving, setMoving] = useState<string | null>(null);
 
   const move = async (from: string, to: string) => {
     if (!window.confirm(`Move this run from ${fmtDay(from)} to ${fmtDay(to)}? (on your watch too, if it was sent)`)) return;
@@ -300,6 +298,8 @@ export function PlannedSessionsList({ runs, owner, onChanged }: { runs: PlannedR
       setSending(null);
     }
   };
+
+  if (!withSession.length) return null;
 
   return (
     <div className="bg-surface rounded-2xl border border-line p-3 sm:p-4 space-y-2">
