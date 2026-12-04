@@ -15,7 +15,7 @@ import {
   PartyPopper,
   Pencil,
   RotateCcw,
-  Watch,
+  Watch, TriangleAlert,
 } from "lucide-react";
 import {
   fetchTodayPlan,
@@ -238,6 +238,16 @@ function TodayContent() {
                 ))}
               </Notice>
             </Link>
+          )}
+          {data?.data_status?.stale && (
+            <Notice tone="rose" icon={<TriangleAlert className="h-5 w-5" />}>
+              <strong className="font-semibold">Loads may be out of date.</strong>{" "}
+              {data.data_status.last_sync_failed ? "The last Garmin sync failed" : "Garmin has not synced for more than a day"}
+              {data.data_status.last_ok
+                ? ` (last good sync: ${new Date(data.data_status.last_ok).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}).`
+                : "."}{" "}
+              Your latest runs and recovery may be missing, and the workout on your watch may be old.
+            </Notice>
           )}
           {plan?.rest_suggested && (
             <Notice tone="rose" icon={<PartyPopper className="h-5 w-5" />}>

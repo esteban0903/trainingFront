@@ -685,6 +685,8 @@ export interface PlanSplit {
 }
 
 export interface TodayPlanResponse {
+  /** whether the loads come from fresh Garmin data */
+  data_status?: { stale: boolean; last_sync_failed: boolean; last_ok: string | null };
   today: string;
   week_start: string;
   week_end: string;
