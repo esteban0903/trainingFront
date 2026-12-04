@@ -6,10 +6,12 @@ import {
   assetUrl,
   loadLibraryMedia,
   matchLibrary,
+  pushWorkoutToGarmin,
   searchLibrary,
   type LibraryExercise,
   type PlanExercise,
   type RoutineOverrides,
+  type WarmupSet,
 } from "@/lib/api";
 import { Spinner, cx } from "@/components/ui";
 import { useBackToClose } from "@/lib/useBackClose";
@@ -26,13 +28,20 @@ export interface AddedExercise {
   image: string | null;
 }
 
+export interface WarmupRow {
+  weight: string;
+  reps: string;
+}
+
 export interface RoutineState {
+  /** warm-ups touched by hand; null = back to automatic */
+  warmups: Record<string, WarmupRow[] | null>;
   removed: string[];
   values: Record<string, { sets: string; reps: string; weight: string }>;
   added: AddedExercise[];
 }
 
-export const EMPTY_ROUTINE: RoutineState = { removed: [], values: {}, added: [] };
+export const EMPTY_ROUTINE: RoutineState = { removed: [], values: {}, added: [], warmups: {} };
 
 const topNumber = (s: string) => {
   const n = (s.match(/\d+/g) || []).map(Number);
@@ -49,7 +58,7 @@ export function defaultsOf(ex: PlanExercise) {
 }
 
 export function isEdited(s: RoutineState) {
-  return s.removed.length > 0 || s.added.length > 0 || Object.keys(s.values).length > 0;
+  return s.removed.length > 0 || s.added.length > 0 || Object.keys(s.values).length > 0 || Object.keys(s.warmups).length > 0;
 }
 
 /** Converts the editor state into the payload; only what differs from the plan is sent. */
@@ -69,6 +78,12 @@ export function toOverrides(plan: PlanExercise[], s: RoutineState): RoutineOverr
     if (Object.keys(e).length) edit[key] = e;
   }
   if (Object.keys(edit).length) out.edit = edit;
+  const warmups = Object.entries(s.warmups).filter(([key]) => !s.removed.includes(key));
+  if (warmups.length) {
+    out.warmups = Object.fromEntries(
+      warmups.map(([key, rows]) => [key, rows && rows.map((r) => ({ weight: Number(r.weight) || 0, reps: Math.max(1, Number(r.reps) || 10) }))])
+    );
+  }
   if (s.added.length) {
     out.add = s.added.map((a) => ({
       category: a.category,
@@ -111,16 +126,95 @@ function Thumb({ url }: { url: string | null }) {
   );
 }
 
+function Warmups({
+  rows,
+  loading,
+  state,
+  custom,
+  onChange,
+  onAuto,
+}: {
+  rows: WarmupRow[];
+  loading: boolean;
+  /** what the user did to them in this edit */
+  state: "untouched" | "edited" | "auto";
+  custom: boolean;
+  onChange: (rows: WarmupRow[]) => void;
+  onAuto: () => void;
+}) {
+  const patch = (i: number, p: Partial<WarmupRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  const add = () => onChange([...rows, rows.length ? { ...rows[rows.length - 1] } : { weight: "", reps: "10" }]);
+  return (
+    <div className="mt-2.5 space-y-1.5 border-t border-line pt-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-300">
+          Warm-up
+          <span className="ml-1.5 font-medium normal-case tracking-normal text-gray-500">
+            {loading
+              ? "reading your watch workout…"
+              : state === "auto"
+              ? "back to automatic when you send"
+              : state === "edited" || custom
+              ? "set by you"
+              : "automatic, follows the weight"}
+          </span>
+        </span>
+        {(state === "edited" || (custom && state !== "auto")) && (
+          <button type="button" onClick={onAuto} className="text-[11px] font-semibold text-orange-300 hover:text-orange-200">
+            Auto
+          </button>
+        )}
+      </div>
+      {state !== "auto" &&
+        rows.map((r, i) => (
+          <div key={i} className="flex items-end gap-1.5">
+            <Num label="Reps" value={r.reps} onChange={(x) => patch(i, { reps: x })} />
+            <Num label="Lb" value={r.weight} step="2.5" onChange={(x) => patch(i, { weight: x })} />
+            <button type="button" onClick={() => onChange(rows.filter((_, j) => j !== i))} className="icon-btn shrink-0" aria-label="Remove warm-up set">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        ))}
+      {!loading && state !== "auto" && (
+        <button type="button" onClick={add} className="inline-flex items-center gap-1 text-xs font-semibold text-gray-300 hover:text-white">
+          <Plus className="h-3.5 w-3.5" /> Warm-up set
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function RoutineEditor({
+  split,
   plan,
   value,
   onChange,
 }: {
+  split: string;
   plan: PlanExercise[];
   value: RoutineState;
   onChange: (s: RoutineState) => void;
 }) {
   const [adding, setAdding] = useState(false);
+  // the warm-ups live in the Garmin workout: read once when the editor opens (nothing is sent)
+  const [watch, setWatch] = useState<{ warmups: Record<string, WarmupSet[]>; custom: string[] } | null>(null);
+  const [watchError, setWatchError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setWatch(null);
+    setWatchError(null);
+    pushWorkoutToGarmin({ split, preview: true })
+      .then((r) => {
+        if (cancelled) return;
+        if (r.status !== "DRY_RUN") setWatchError(r.message || "Couldn't read the warm-ups.");
+        setWatch({ warmups: r.warmups || {}, custom: r.custom_warmups || [] });
+      })
+      .catch((e) => !cancelled && setWatchError(e instanceof Error ? e.message : "Couldn't read the warm-ups."));
+    return () => {
+      cancelled = true;
+    };
+  }, [split]);
+  const setWarm = (key: string, rows: WarmupRow[] | null) => onChange({ ...value, warmups: { ...value.warmups, [key]: rows } });
   const setVal = (key: string, ex: PlanExercise, patch: Partial<{ sets: string; reps: string; weight: string }>) =>
     onChange({ ...value, values: { ...value.values, [key]: { ...(value.values[key] || defaultsOf(ex)), ...patch } } });
   const toggleRemove = (key: string) =>
@@ -148,12 +242,14 @@ export default function RoutineEditor({
 
   return (
     <div className="space-y-2.5">
+      {watchError && <p className="text-xs text-rose-300">{watchError}</p>}
       {plan.map((ex) => {
         const key = ex.exercise_key || String(ex.exercise_id);
         const removed = value.removed.includes(key);
         const v = value.values[key] || defaultsOf(ex);
         return (
-          <div key={key} className={cx("flex items-center gap-2.5 rounded-xl border border-line bg-white/[0.03] p-2.5", removed && "opacity-45")}>
+          <div key={key} className={cx("rounded-xl border border-line bg-white/[0.03] p-2.5", removed && "opacity-45")}>
+          <div className="flex items-center gap-2.5">
             <Thumb url={ex.image_url} />
             <div className="min-w-0 flex-1">
               <p className={cx("truncate text-sm font-semibold text-white", removed && "line-through")}>{ex.name}</p>
@@ -173,6 +269,20 @@ export default function RoutineEditor({
             >
               {removed ? <Undo2 className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
             </button>
+          </div>
+          {!removed && !watchError && (
+            <Warmups
+              loading={!watch}
+              state={value.warmups[key] === undefined ? "untouched" : value.warmups[key] === null ? "auto" : "edited"}
+              custom={!!watch?.custom.includes(key)}
+              rows={
+                value.warmups[key] ??
+                (watch?.warmups[key] || []).map((w) => ({ weight: w.weight ? String(w.weight) : "", reps: String(w.reps || 10) }))
+              }
+              onChange={(rows) => setWarm(key, rows)}
+              onAuto={() => setWarm(key, null)}
+            />
+          )}
           </div>
         );
       })}

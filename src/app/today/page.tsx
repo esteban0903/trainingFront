@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -41,6 +41,24 @@ import { fetchInjuries, type Injury as ActiveInjury } from "@/lib/api";
 import RoutineEditor, { EMPTY_ROUTINE, isEdited, toOverrides, type RoutineState } from "@/components/RoutineEditor";
 import { Badge, ErrorState, Notice, PageHeader, SectionHeader, Segmented, Skeleton, Spinner, cx } from "@/components/ui";
 
+/* Last plan seen on this device, per session choice; only used for the same day. */
+const planKey = (split?: string) => `today-plan:${split || ""}`;
+
+function readPlan(split: string | undefined, day: string): TodayPlanResponse | null {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(planKey(split)) || "null");
+    return saved && saved.today === day ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePlan(split: string | undefined, plan: TodayPlanResponse) {
+  try {
+    window.localStorage.setItem(planKey(split), JSON.stringify(plan));
+  } catch {}
+}
+
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
@@ -54,16 +72,25 @@ function TodayContent() {
   const [editing, setEditing] = useState(false);
   const [routine, setRoutine] = useState<RoutineState>(EMPTY_ROUTINE);
 
+  const wanted = useRef(0);
   const load = useCallback(async (s?: string) => {
+    const request = ++wanted.current;
+    const today = localISODate();
+    // the last copy shows at once while the fresh plan (a few seconds) is on its way
+    const saved = readPlan(s, today);
+    if (saved) setData(saved);
     try {
       setLoading(true);
       setError(null);
-      setData(await fetchTodayPlan(s, localISODate()));
+      const fresh = await fetchTodayPlan(s, today);
+      if (request !== wanted.current) return;
+      setData(fresh);
+      savePlan(s, fresh);
     } catch (e) {
       console.error(e);
-      setError("Couldn't load today's plan. Check the backend connection.");
+      if (request === wanted.current && !saved) setError("Couldn't load today's plan. Check the backend connection.");
     } finally {
-      setLoading(false);
+      if (request === wanted.current) setLoading(false);
     }
   }, []);
 
@@ -281,7 +308,7 @@ function TodayContent() {
 
               {editing && isOwner ? (
                 <div className="space-y-2">
-                  <RoutineEditor plan={plan.exercises} value={routine} onChange={setRoutine} />
+                  <RoutineEditor split={plan!.split} plan={plan.exercises} value={routine} onChange={setRoutine} />
                   {isEdited(routine) && (
                     <div className="flex items-center justify-between gap-3">
                       <p className="text-xs text-orange-200">Your changes are sent with &ldquo;Send&rdquo; below.</p>

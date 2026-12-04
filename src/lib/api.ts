@@ -915,6 +915,10 @@ export interface WorkoutPushChange {
 }
 
 export interface WorkoutPushResult {
+  /** warm-up sets per exercise, as they go to the watch */
+  warmups?: Record<string, WarmupSet[]>;
+  /** exercises whose warm-ups were set by hand earlier */
+  custom_warmups?: string[];
   status: "SUCCESS" | "FAILED" | "DRY_RUN" | "SKIPPED";
   message?: string;
   date: string;
@@ -940,7 +944,14 @@ export interface WorkoutPushLog {
 }
 
 /** Edits made in the app before sending: weights always in lb. */
+export interface WarmupSet {
+  weight: number;
+  reps: number;
+}
+
 export interface RoutineOverrides {
+  /** exactly these warm-ups per exercise ([] = none, null = back to automatic) */
+  warmups?: Record<string, WarmupSet[] | null>;
   remove?: string[];
   edit?: Record<string, { sets?: number; reps?: number; weight?: number }>;
   add?: { category: string; exercise: string; sets: number; reps: number; weight: number }[];
@@ -985,7 +996,7 @@ export async function loadLibraryMedia(category: string, exercise: string): Prom
   return jsonOrThrow(res, "Failed to load the exercise demo");
 }
 
-export async function pushWorkoutToGarmin(input: { date?: string; split?: string; dry_run?: boolean; overrides?: RoutineOverrides }): Promise<WorkoutPushResult> {
+export async function pushWorkoutToGarmin(input: { date?: string; split?: string; dry_run?: boolean; preview?: boolean; overrides?: RoutineOverrides }): Promise<WorkoutPushResult> {
   const res = await apiFetch(`${API_BASE}/garmin/workouts/push`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
