@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CalendarDays, Dumbbell, Footprints, HeartPulse, Settings, Sparkles } from "lucide-react";
+import { CalendarDays, Dumbbell, Footprints, HeartPulse, KeyRound, Settings, Sparkles } from "lucide-react";
 import { fetchInjuries } from "@/lib/api";
 import { useOwner } from "@/lib/owner";
 
@@ -43,8 +43,13 @@ function Dot({ n }: { n: number }) {
 }
 
 function useItems(): Item[] {
-  const { owner } = useOwner();
-  return ITEMS.filter((i) => !i.ownerOnly || owner);
+  const { owner, loading } = useOwner();
+  // a visitor gets "Link" in place of Settings: an installed iPhone app has no address bar
+  // and doesn't share Safari's storage, so pasting the key there is the only way in
+  return ITEMS.flatMap((i) => {
+    if (!i.ownerOnly || owner) return [i];
+    return loading ? [] : [{ ...i, label: "Link", icon: KeyRound }];
+  });
 }
 
 /** Top bar navigation (tablet / desktop). */
