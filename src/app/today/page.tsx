@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import {
   fetchTodayPlan,
+  saveDayPlan,
   fetchWorkoutPushes,
   pushWorkoutToGarmin,
   TodayPlanResponse,
@@ -169,7 +170,7 @@ function TodayContent() {
                   <div className="min-w-0 flex-1">
                     <p className="eyebrow text-orange-300">
                       {data?.mode === "schedule"
-                        ? selected?.is_suggested
+                        ? selected?.is_suggested || (!selected && plan?.split === data?.suggested_split)
                           ? "Today's session"
                           : data?.rest_day && !selected
                           ? "Rest day in your week"
@@ -343,7 +344,7 @@ function TodayContent() {
         {/* ---------------- Side column ---------------- */}
         <aside className="space-y-5 lg:sticky lg:top-20">
           <RunTargetsCard days={3} compact />
-          {data?.week ? <WeekStrip days={data.week} unscheduled={data.unscheduled || []} /> : <Skeleton className="h-44" />}
+          {data?.week ? <WeekStrip days={data.week} unscheduled={data.unscheduled || []} onChanged={() => load(split)} /> : <Skeleton className="h-44" />}
         </aside>
       </div>
     </div>
@@ -538,7 +539,74 @@ function LoadBanner({ ctx }: { ctx: LoadContext }) {
 /* ------------------------------------------------------------------ */
 /* Week overview                                                       */
 /* ------------------------------------------------------------------ */
-function WeekStrip({ days, unscheduled }: { days: WeekPlanDay[]; unscheduled: string[] }) {
+const DAY_SPLITS = [
+  { key: "chest", label: "Chest", emoji: "💪" },
+  { key: "back", label: "Back", emoji: "🧗" },
+  { key: "legs", label: "Legs", emoji: "🦵" },
+  { key: "glutes", label: "Glutes", emoji: "🍑" },
+  { key: "shoulders", label: "Shoulders", emoji: "🏋️" },
+];
+
+/** Change what one day of this week holds: one session, two combined (chest + back), rest, or the usual. */
+function DayEditor({ day, onSaved }: { day: WeekPlanDay; onSaved: () => void }) {
+  const current = day.override ?? (day.gym ? day.gym.split.split("+") : []);
+  const [picked, setPicked] = useState<string[]>(current);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const toggle = (k: string) =>
+    setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : p.length >= 2 ? [p[1], k] : [...p, k]));
+
+  const save = async (splits: string[] | null) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await saveDayPlan(day.date, splits);
+      onSaved();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not save");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 rounded-xl border border-line-strong bg-canvas p-3">
+      <p className="text-xs font-semibold text-white">{day.weekday}: what do you train?</p>
+      <p className="mt-0.5 text-xs text-gray-400">Pick one session, or two to do them together (e.g. Chest + Back).</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {DAY_SPLITS.map((s) => (
+          <button
+            key={s.key}
+            onClick={() => toggle(s.key)}
+            aria-pressed={picked.includes(s.key)}
+            className={cx(
+              "rounded-lg border px-2.5 py-1.5 text-xs font-semibold",
+              picked.includes(s.key) ? "border-orange-400 bg-orange-500/15 text-orange-200" : "border-line text-gray-300"
+            )}
+          >
+            {s.emoji} {s.label}
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button onClick={() => save(picked)} disabled={busy} className="btn-primary">
+          {picked.length === 0 ? "Rest this day" : picked.length === 2 ? "Combine" : "Save"}
+        </button>
+        {day.override != null && (
+          <button onClick={() => save(null)} disabled={busy} className="text-xs font-semibold text-orange-300 hover:text-orange-200">
+            Back to the usual week
+          </button>
+        )}
+        {err && <span className="text-xs text-rose-300">{err}</span>}
+      </div>
+    </div>
+  );
+}
+
+function WeekStrip({ days, unscheduled, onChanged }: { days: WeekPlanDay[]; unscheduled: string[]; onChanged: () => void }) {
+  const [editDate, setEditDate] = useState<string | null>(null);
+  const editing = days.find((d) => d.date === editDate);
   return (
     <section className="card p-4">
       <SectionHeader
@@ -552,12 +620,18 @@ function WeekStrip({ days, unscheduled }: { days: WeekPlanDay[]; unscheduled: st
       />
       <div className="mt-3 grid grid-cols-7 gap-1">
         {days.map((d) => (
-          <div
+          <button
+            type="button"
             key={d.date}
+            disabled={d.is_past && !d.is_today}
+            onClick={() => setEditDate(editDate === d.date ? null : d.date)}
+            aria-label={`Change ${d.weekday}`}
             className={cx(
               "flex min-w-0 flex-col items-center gap-0.5 rounded-lg border px-0.5 py-2",
               d.is_today ? "border-orange-400/60 bg-orange-500/10" : "border-line bg-canvas/60",
-              d.is_past && !d.is_today && "opacity-60"
+              d.is_past && !d.is_today && "opacity-60",
+              editDate === d.date && "ring-1 ring-orange-400",
+              d.override != null && "border-sky-400/50"
             )}
           >
             <span className={cx("text-xs font-semibold", d.is_today ? "text-orange-300" : "text-gray-400")}>{d.weekday.slice(0, 3)}</span>
@@ -570,11 +644,21 @@ function WeekStrip({ days, unscheduled }: { days: WeekPlanDay[]; unscheduled: st
             <span className="h-4 text-xs leading-4" title={d.run ? `${d.run.label} (${d.run.source})` : ""}>
               {d.run ? d.run.emoji : ""}
             </span>
-          </div>
+          </button>
         ))}
       </div>
+      {editing && (
+        <DayEditor
+          key={editing.date + JSON.stringify(editing.override)}
+          day={editing}
+          onSaved={() => {
+            setEditDate(null);
+            onChanged();
+          }}
+        />
+      )}
       <p className="mt-3 text-xs text-gray-400">
-        Gym session on top, run below: 🟢 easy · 🔴 intervals · 🟠 tempo · 🔵 long · 🏁 race
+        Gym session on top, run below: 🟢 easy · 🔴 intervals · 🟠 tempo · 🔵 long · 🏁 race. Tap a day to change it (blue = changed this week).
       </p>
       {unscheduled.length > 0 && <p className="mt-1.5 text-xs text-amber-300">Not enough days left for: {unscheduled.join(", ")}</p>}
     </section>

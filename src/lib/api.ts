@@ -760,6 +760,18 @@ export interface WeekPlanDay {
     status: "done" | "suggested";
     load: LoadContext;
   } | null;
+  /** what was picked for this exact date: 1-2 splits, [] = rest, null = the usual week */
+  override?: string[] | null;
+}
+
+/** Picks what to train on one date (chest+back, rest...). splits null = back to the usual week. */
+export async function saveDayPlan(date: string, splits: string[] | null): Promise<void> {
+  const res = await apiFetch(`${API_BASE}/plan/day`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ date, splits }),
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.detail || "Could not save the day");
 }
 
 /** Local calendar date (YYYY-MM-DD) of the device, not UTC. */
