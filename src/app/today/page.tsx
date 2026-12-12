@@ -169,7 +169,7 @@ function TodayContent() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="eyebrow text-orange-300">
-                      {data?.mode === "schedule"
+                      {data?.mode === "schedule" || data?.mode === "auto"
                         ? selected?.is_suggested || (!selected && plan?.split === data?.suggested_split)
                           ? "Today's session"
                           : data?.rest_day && !selected

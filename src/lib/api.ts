@@ -700,7 +700,7 @@ export interface TodayPlanResponse {
   trained_today: { id: number; name: string; split: string | null }[];
   selected_split: string | null;
   /** "schedule" = fixed week (Mon..Sun) from Settings, "rotation" = rolling order */
-  mode?: "schedule" | "rotation";
+  mode?: "schedule" | "rotation" | "auto";
   schedule?: Array<string | null> | null;
   rest_day?: boolean;
   week?: WeekPlanDay[];
@@ -762,6 +762,21 @@ export interface WeekPlanDay {
   } | null;
   /** what was picked for this exact date: 1-2 splits, [] = rest, null = the usual week */
   override?: string[] | null;
+}
+
+export async function fetchAutoPlan(): Promise<boolean> {
+  const res = await apiFetch(`${API_BASE}/settings/auto-plan`, { cache: "no-store" });
+  if (!res.ok) throw new Error("Failed to load the planning mode");
+  return !!(await res.json()).auto;
+}
+
+export async function saveAutoPlan(auto: boolean): Promise<void> {
+  const res = await apiFetch(`${API_BASE}/settings/auto-plan`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ auto }),
+  });
+  if (!res.ok) throw new Error("Could not save the planning mode");
 }
 
 /** Picks what to train on one date (chest+back, rest...). splits null = back to the usual week. */
