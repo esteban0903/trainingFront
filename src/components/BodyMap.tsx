@@ -4,7 +4,7 @@
  * Body map (front / back)
  * -----------------------
  * Each region is drawn on the viewer's left half and mirrored for the other side.
- * Front view: the viewer's left is the person's RIGHT; back view: the person's LEFT.
+ * Both views read like a mirror: the left half of the picture is the person's LEFT side.
  * Midline regions (neck, abs, spine) are one shape across the middle.
  * Shapes are smooth curves through a few points (Catmull-Rom), viewBox 220 x 480.
  */
@@ -138,7 +138,7 @@ const BODY = smooth([...OUTLINE, ...mirror(OUTLINE).reverse().slice(1, -1)]);
 
 /** Which side of the PERSON a drawn half is. */
 function sideOf(view: InjuryView, mirrored: boolean): "left" | "right" {
-  if (view === "front") return mirrored ? "left" : "right";
+  void view;
   return mirrored ? "right" : "left";
 }
 
