@@ -545,6 +545,7 @@ const DAY_SPLITS = [
   { key: "legs", label: "Legs", emoji: "🦵" },
   { key: "glutes", label: "Glutes", emoji: "🍑" },
   { key: "shoulders", label: "Shoulders", emoji: "🏋️" },
+  { key: "extra", label: "Refuerzo", emoji: "➕" },
 ];
 
 /** Change what one day of this week holds: one session, two combined (chest + back), rest, or the usual. */
@@ -555,7 +556,12 @@ function DayEditor({ day, onSaved }: { day: WeekPlanDay; onSaved: () => void }) 
   const [err, setErr] = useState<string | null>(null);
 
   const toggle = (k: string) =>
-    setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : p.length >= 2 ? [p[1], k] : [...p, k]));
+    setPicked((p) => {
+      if (p.includes(k)) return p.filter((x) => x !== k);
+      if (k === "extra") return [k]; // the refuerzo session is a whole day on its own
+      const rest = p.filter((x) => x !== "extra");
+      return rest.length >= 2 ? [rest[1], k] : [...rest, k];
+    });
 
   const save = async (splits: string[] | null) => {
     setBusy(true);
