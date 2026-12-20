@@ -1560,3 +1560,54 @@ export async function exportWeekText(date?: string): Promise<{ start: string; en
   const res = await apiFetch(`${API_BASE}/running/export/week${q}`, { cache: "no-store" });
   return jsonOrThrow(res, "Could not build the week summary");
 }
+
+// ---------------------------------------------------------------------------
+// Automatic running distances
+// ---------------------------------------------------------------------------
+export interface AutoRunSession {
+  date: string;
+  title: string;
+  kind: string;
+  role: string;
+  distance_km: number;
+  estimated_minutes: number;
+  why: string[];
+}
+
+export interface AutoRunPlan {
+  from: string;
+  mode: "start" | "build" | "hold" | "deload" | "return";
+  target_km: number;
+  week_km: number;
+  reasons: string[];
+  sessions: AutoRunSession[];
+  rebuilding: boolean;
+  stats: {
+    weeks: Array<{ start: string; km: number; runs: number }>;
+    chronic: number;
+    peak: number;
+    adherence: number | null;
+    strain: number | null;
+    longest_28d: number;
+    good_weeks: number;
+  };
+}
+
+export async function fetchAutoRun(): Promise<{ enabled: boolean; plan: AutoRunPlan }> {
+  const res = await apiFetch(`${API_BASE}/running/auto`, { cache: "no-store" });
+  return jsonOrThrow(res, "Could not load the automatic distances");
+}
+
+export async function saveAutoRun(enabled: boolean): Promise<{ enabled: boolean; plan?: AutoRunPlan; changed?: string[]; sent?: string[] }> {
+  const res = await apiFetch(`${API_BASE}/running/auto`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+  return jsonOrThrow(res, "Could not change the automatic distances");
+}
+
+export async function applyAutoRun(): Promise<{ plan: AutoRunPlan; changed: string[]; sent: string[] }> {
+  const res = await apiFetch(`${API_BASE}/running/auto/apply`, { method: "POST" });
+  return jsonOrThrow(res, "Could not recalculate the distances");
+}

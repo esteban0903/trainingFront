@@ -7,6 +7,7 @@ import { fetchPlannedRuns, fetchRecentRunEffort, GymImpact, localISODate, Planne
 import { PlannedSessionsList, RunSessionsPaste } from "@/components/RunSessions";
 import { RecentRunsEffort } from "@/components/RunEffort";
 import { RunTargetsCard } from "@/components/RunTargets";
+import { RunAutoCard } from "@/components/RunAuto";
 import { ExportWeekButton } from "@/components/RunExport";
 import { useOwner } from "@/lib/owner";
 import { PageHeader } from "@/components/ui";
@@ -71,6 +72,8 @@ export default function RunPlanPage() {
           </>
         }
       />
+
+      <RunAutoCard onChanged={load} />
 
       {owner && <RunSessionsPaste onSaved={load} />}
 
