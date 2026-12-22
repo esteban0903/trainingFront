@@ -90,11 +90,11 @@ export default function WeightProgressChart({ points }: { points: WeightPoint[] 
         <Stat
           label="Since start"
           value={`${signed(totalDiff)} lb`}
-          sub={`${totalPct >= 0 ? "+" : ""}${totalPct.toFixed(0)}% since ${fmtShortDate(first.date)}`}
+          sub={`since ${fmtShortDate(first.date)}`}
           tone={totalDiff > 0 ? "up" : totalDiff < 0 ? "down" : "flat"}
         />
         <Stat
-          label="vs last time"
+          label="Last change"
           value={prev ? `${signed(lastDiff)} lb` : "—"}
           sub={prev ? fmtShortDate(prev.date) : "first session"}
           tone={lastDiff > 0 ? "up" : lastDiff < 0 ? "down" : "flat"}
@@ -232,7 +232,7 @@ function Stat({
   const Icon = tone === "up" ? TrendingUp : tone === "down" ? TrendingDown : Minus;
   return (
     <div className="bg-canvas rounded-xl border border-line p-2.5 sm:p-3 min-w-0">
-      <span className="text-xs uppercase tracking-wider font-bold text-gray-400 block truncate">{label}</span>
+      <span className="text-xs font-medium text-gray-400 block truncate">{label}</span>
       <span className={`flex items-center gap-1 text-base sm:text-xl font-bold ${color} truncate`}>
         {label !== "Now" && <Icon className="w-3.5 h-3.5 shrink-0" />}
         {value}

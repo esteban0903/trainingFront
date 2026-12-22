@@ -174,7 +174,7 @@ body::after {
     @apply inline-flex items-center gap-0.5 rounded-xl border border-line bg-surface p-1;
   }
   .segmented-item {
-    @apply inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-gray-400 transition-colors hover:text-white;
+    @apply inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-gray-400 sm:px-3 transition-colors hover:text-white;
   }
   .segmented-item[data-active="true"] {
     @apply bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)];

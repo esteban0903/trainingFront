@@ -92,6 +92,7 @@ function GymHero({ data, loading }: { data: TodayPlanResponse; loading: boolean 
   const sets = active.reduce((n, e) => n + (e.suggestion.set_plan?.length || e.suggestion.suggested_sets || 0), 0);
   const level = plan.load_context ? LEVEL[plan.load_context.level] : null;
   const ref = plan.reference_session;
+  const why = suggested ? data.week?.find((d) => d.is_today)?.why ?? [] : [];
   return (
     <div className="p-5 sm:p-6">
       <Title kicker={suggested ? "Today's session" : "Your choice"} tone="text-orange-300" title={plan.label} loading={loading} />
@@ -120,6 +121,7 @@ function GymHero({ data, loading }: { data: TodayPlanResponse; loading: boolean 
           "No previous session of this day yet."
         )}
       </p>
+      {why.length > 0 && <p className="mt-2 text-sm leading-snug text-gray-300">Why today: {why.join(". ")}.</p>}
     </div>
   );
 }

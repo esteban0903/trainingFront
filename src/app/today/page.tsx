@@ -443,6 +443,7 @@ function DayEditor({ day, onSaved }: { day: WeekPlanDay; onSaved: () => void }) 
   return (
     <div className="mt-3 rounded-xl border border-line-strong bg-canvas p-3">
       <p className="text-xs font-semibold text-white">{day.weekday}: what do you train?</p>
+      {!!day.why?.length && !day.override && <p className="mt-1 text-xs leading-snug text-gray-300">Why {day.gym?.short}: {day.why.join(". ")}.</p>}
       <p className="mt-0.5 text-xs text-gray-400">Pick one session, or two to do them together (e.g. Chest + Back).</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {DAY_SPLITS.map((s) => (

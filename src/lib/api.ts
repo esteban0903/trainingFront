@@ -769,6 +769,8 @@ export interface WeekPlanDay {
   } | null;
   /** what was picked for this exact date: 1-2 splits, [] = rest, null = the usual week */
   override?: string[] | null;
+  /** why the app put this session on this day (automatic planning) */
+  why?: string[];
 }
 
 export async function fetchAutoPlan(): Promise<boolean> {

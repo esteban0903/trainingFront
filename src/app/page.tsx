@@ -74,6 +74,46 @@ const KIND = {
   planned: "border-dashed border-sky-400/40 bg-sky-500/[0.04] hover:bg-sky-500/10 text-sky-200",
 };
 
+/** A run inside a month cell: the distance is what matters, also on a phone. */
+function RunCell({ km }: { km?: number | null }) {
+  return (
+    <span className="block text-center leading-none sm:flex sm:items-baseline sm:justify-between">
+      <span className="hidden sm:inline">🏃</span>
+      {km ? (
+        <span>
+          <span className="tabular text-[13px] font-semibold text-sky-100 sm:text-sm">{km >= 10 ? km.toFixed(1).replace(/\.0$/, "") : km.toFixed(1)}</span>
+          <span className="block pt-0.5 text-[10px] text-sky-300 sm:ml-0.5 sm:inline sm:pt-0">km</span>
+        </span>
+      ) : (
+        <span>Run</span>
+      )}
+    </span>
+  );
+}
+
+/** Totals of one week of the month, above its days. */
+function WeekTotals({ week }: { week: MonthCalendarResponse["weeks"][number] }) {
+  const acts = week.flatMap((d) => d.activities);
+  const runs = acts.filter((a) => a.type === "RUNNING");
+  const km = runs.reduce((n, a) => n + (a.details?.distance_km ?? 0), 0);
+  const gym = acts.filter((a) => a.type === "STRENGTH_TRAINING").length;
+  if (!runs.length && !gym) return null;
+  return (
+    <p className="tabular flex justify-end gap-3 px-1 pb-1 pt-1.5 text-xs text-gray-400">
+      {runs.length > 0 && (
+        <span>
+          <strong className="font-semibold text-sky-300">{km.toFixed(1)} km</strong> in {runs.length} {runs.length === 1 ? "run" : "runs"}
+        </span>
+      )}
+      {gym > 0 && (
+        <span>
+          <strong className="font-semibold text-orange-300">{gym}</strong> gym
+        </span>
+      )}
+    </p>
+  );
+}
+
 function DashboardContent() {
   const searchParams = useSearchParams();
   const queryDate = searchParams.get("date");
@@ -218,7 +258,7 @@ function DashboardContent() {
               </button>
               <button onClick={() => openManual(null, localISODate())} className="btn-primary">
                 <Plus className="h-4 w-4" />
-                Add training
+                Add<span className="hidden sm:inline"> training</span>
               </button>
             </>
           ) : undefined
@@ -282,15 +322,30 @@ function DashboardContent() {
 
       {/* Toolbar: period navigation, view, filter */}
       <div className="card flex flex-col gap-3 p-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-1">
+        <div className="flex items-center justify-between gap-1 lg:justify-start">
           <button onClick={goPrev} className="btn-ghost p-2" aria-label={`Previous ${periodName}`} title={`Previous ${periodName}`}>
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <div className="min-w-[10.5rem] px-2 text-center sm:min-w-[13rem]">
+          <div className="relative min-w-[10.5rem] rounded-lg px-2 text-center sm:min-w-[13rem]">
             <span className="block text-xs font-medium text-gray-400">
               {isCurrentSelection ? `This ${periodName}` : "Selected period"}
             </span>
             <span className="block whitespace-nowrap text-sm font-semibold text-white">{periodLabel || "…"}</span>
+            <select
+              aria-label="Jump to month"
+              value={currentMonthKey}
+              onChange={(e) => e.target.value && navigateToDate(e.target.value)}
+              className="absolute inset-0 h-full w-full cursor-pointer text-base opacity-0 sm:hidden"
+            >
+              <option value="" disabled>
+                Jump to month…
+              </option>
+              {HISTORICAL_MONTHS.map((m) => (
+                <option key={m.date} value={m.date}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
           </div>
           <button onClick={goNext} className="btn-ghost p-2" aria-label={`Next ${periodName}`} title={`Next ${periodName}`}>
             <ChevronRight className="h-4 w-4" />
@@ -302,14 +357,14 @@ function DashboardContent() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:justify-start">
           <Segmented<ViewMode>
             label="View"
             value={viewMode}
             onChange={handleViewToggle}
             options={[
-              { value: "week", label: <><CalendarIcon className="h-3.5 w-3.5" /> Week</> },
-              { value: "month", label: <><CalendarDays className="h-3.5 w-3.5" /> Month</> },
+              { value: "week", label: <><CalendarIcon className="hidden h-3.5 w-3.5 sm:block" /> Week</> },
+              { value: "month", label: <><CalendarDays className="hidden h-3.5 w-3.5 sm:block" /> Month</> },
             ]}
           />
           <Segmented<CalendarFilter>
@@ -327,7 +382,7 @@ function DashboardContent() {
             aria-label="Jump to month"
             value={currentMonthKey}
             onChange={(e) => e.target.value && navigateToDate(e.target.value)}
-            className="input !w-auto !py-2 text-sm"
+            className="input hidden !w-auto !py-2 text-sm sm:block"
           >
             <option value="" disabled>
               Jump to month…
@@ -565,7 +620,9 @@ function DashboardContent() {
 
               <div className="space-y-1 sm:space-y-2">
                 {monthData.weeks.map((week, wIdx) => (
-                  <div key={wIdx} className="grid grid-cols-7 gap-1 sm:gap-2">
+                  <div key={wIdx}>
+                  <WeekTotals week={week} />
+                  <div className="grid grid-cols-7 gap-1 sm:gap-2">
                     {week.map((day) => {
                       const hasActivities = day.activities.length > 0;
                       return (
@@ -642,10 +699,7 @@ function DashboardContent() {
                                   title={`${act.name} (${act.start_time})`}
                                 >
                                   {isRun ? (
-                                    <span className="flex items-center justify-center gap-1 truncate sm:justify-between">
-                                      <span>🏃</span>
-                                      <span className="tabular hidden truncate sm:inline">{act.details?.distance_km ? `${act.details.distance_km}k` : "Run"}</span>
-                                    </span>
+                                    <RunCell km={act.details?.distance_km} />
                                   ) : (
                                     <span className="flex items-center justify-center gap-1 truncate sm:justify-start">
                                       <span>{(act.split && SPLIT_EMOJI[act.split]) || "🏋️"}</span>
@@ -661,12 +715,7 @@ function DashboardContent() {
                                 className={cx("block w-full truncate rounded-md border p-1 text-xs font-medium sm:p-1.5", KIND.planned)}
                                 title={`Planned: ${day.planned_run.title || day.planned_run.label}${day.planned_run.sent ? " (on watch)" : ""}`}
                               >
-                                <span className="flex items-center justify-center gap-1 truncate sm:justify-start">
-                                  <span>{day.planned_run.emoji}</span>
-                                  <span className="tabular hidden truncate sm:inline">
-                                    {day.planned_run.distance_km ? `${day.planned_run.distance_km}k` : day.planned_run.label}
-                                  </span>
-                                </span>
+                                <RunCell km={day.planned_run.distance_km} />
                               </Link>
                             )}
                           </div>
@@ -674,8 +723,10 @@ function DashboardContent() {
                       );
                     })}
                   </div>
+                  </div>
                 ))}
               </div>
+              <p className="px-1 pt-1 text-xs text-gray-400">Blue numbers are km. A dashed border is a run still planned.</p>
             </div>
           )}
         </section>

@@ -88,7 +88,7 @@ export default function ExercisesPage() {
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           {[...Array(6)].map((_, i) => (
-            <div key={i} className="h-44 bg-surface rounded-xl animate-pulse border border-line" />
+            <div key={i} className="h-[88px] bg-surface rounded-xl animate-pulse border border-line sm:h-56" />
           ))}
         </div>
       ) : exercises.length === 0 ? (
@@ -98,60 +98,35 @@ export default function ExercisesPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           {exercises.map((ex) => (
-            <div
+            <Link
               key={ex.id}
-              className="bg-surface rounded-xl p-4 sm:p-5 border border-line hover:border-orange-500/30 transition-all flex flex-col justify-between group shadow-sm"
+              href={`/exercises/${ex.id}`}
+              className="card group flex items-center gap-3.5 p-3 transition-colors hover:border-orange-400/40 sm:flex-col sm:items-stretch sm:p-4"
             >
-              <div>
-                {/* Header row: Category & Session count */}
-                <div className="flex items-center justify-between gap-1 mb-2">
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-orange-500/10 text-orange-400 border border-orange-500/20">
-                    {ex.muscle_group}
-                  </span>
-                  <span className="text-xs text-gray-400 font-medium">
-                    {ex.sessions_count} sessions
-                  </span>
-                </div>
-
-                {/* Title */}
-                <h3 className="text-base sm:text-lg font-bold text-white group-hover:text-orange-300 transition-colors line-clamp-1">
-                  {ex.display_name}
-                </h3>
-
-                {/* Image directly below title */}
+              <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-1 sm:order-2 sm:h-40 sm:w-full sm:p-2">
                 {ex.image_url ? (
-                  <div className="my-3 w-full h-36 sm:h-44 rounded-xl bg-gradient-to-b from-white/[0.04] to-white/[0.01] border border-line flex items-center justify-center p-3 relative overflow-hidden group-hover:border-orange-500/30 transition-all">
-                    <img
-                      src={assetUrl(ex.image_url)}
-                      alt={ex.display_name}
-                      loading="lazy"
-                      className="max-h-full max-w-full object-contain filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)] group-hover:scale-105 transition-transform"
-                      onError={(e) => {
-                        const target = e.currentTarget;
-                        if (!target.src.includes(BACKEND_URL) && BACKEND_URL) {
-                          target.src = `${BACKEND_URL}${ex.image_url}`;
-                        }
-                      }}
-                    />
-                  </div>
+                  <img
+                    src={assetUrl(ex.image_url)}
+                    alt=""
+                    loading="lazy"
+                    className="max-h-full max-w-full object-contain"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes(BACKEND_URL) && BACKEND_URL) target.src = `${BACKEND_URL}${ex.image_url}`;
+                    }}
+                  />
                 ) : (
-                  <div className="my-3 py-6 px-4 rounded-xl bg-white/[0.02] border border-line flex flex-col items-center justify-center gap-2 text-center text-xs text-gray-400">
-                    <Dumbbell className="w-6 h-6 text-gray-500" />
-                    <span className="text-xs">No image assigned</span>
-                  </div>
+                  <Dumbbell className="h-6 w-6 text-gray-400" />
                 )}
-              </div>
-
-              <div className="pt-2 border-t border-line flex items-center justify-between">
-                <Link
-                  href={`/exercises/${ex.id}`}
-                  className="text-xs font-semibold text-orange-400 hover:text-orange-300 flex items-center gap-1.5"
-                >
-                  <span>View progression</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                </Link>
-              </div>
-            </div>
+              </span>
+              <span className="min-w-0 flex-1 sm:order-1 sm:flex-none">
+                <span className="line-clamp-2 font-semibold leading-snug text-white group-hover:text-orange-300 sm:line-clamp-1">{ex.display_name}</span>
+                <span className="mt-0.5 block text-xs text-gray-400">
+                  <span className="text-orange-300">{ex.muscle_group}</span> · {ex.sessions_count} {ex.sessions_count === 1 ? "session" : "sessions"}
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0 text-gray-500 sm:hidden" />
+            </Link>
           ))}
         </div>
       )}
