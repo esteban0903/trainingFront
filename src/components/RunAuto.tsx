@@ -72,7 +72,7 @@ export function RunAutoCard({ onChanged }: { onChanged?: () => void }) {
   const s = plan.stats;
 
   return (
-    <section className="card space-y-3 p-4">
+    <section className="hero hero-run space-y-3 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="section-title flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-orange-300" /> Automatic distances
@@ -89,36 +89,33 @@ export function RunAutoCard({ onChanged }: { onChanged?: () => void }) {
           />
         )}
       </div>
-      <p className="text-xs leading-snug text-gray-400">
-        Distances come from what you really ran: how many km you handled, whether you finished each session and how hard it was.
-        It is recalculated every morning with your latest run and recovery.
-      </p>
-
-      <div className="rounded-xl border border-line bg-white/[0.02] p-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className={cx("rounded-md border px-2 py-0.5 text-[11px] font-semibold", mode.tone)}>{mode.label}</span>
-          <span className="tabular text-sm font-semibold text-white">{plan.week_km.toFixed(1)} km next 7 days</span>
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <p className="figure text-5xl">
+            {plan.week_km.toFixed(1)}
+            <span className="ml-1.5 text-base font-medium tracking-normal text-gray-300">km</span>
+          </p>
+          <p className="mt-2 text-xs text-gray-300">in the next 7 days</p>
         </div>
-        <p className="mt-1.5 text-xs text-gray-300">{mode.text}</p>
-        <div className="mt-3 space-y-2">
-          {plan.sessions.map((r) => (
-            <div key={r.date} className="rounded-lg border border-line bg-white/[0.02] px-3 py-2">
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <span className="font-semibold text-gray-100">
-                  {new Date(r.date + "T12:00:00").toLocaleDateString("en", { weekday: "short" })} {fmtShortDate(r.date)} · {r.title}
-                </span>
-                <span className="tabular text-gray-200">
-                  {r.distance_km.toFixed(1)} km <span className="text-xs text-gray-500">~{r.estimated_minutes} min</span>
-                </span>
-              </div>
-              <p className="mt-0.5 text-[11px] text-gray-500">
-                {ROLE[r.role] ?? r.role} · {r.why.join(" · ")}
-              </p>
-            </div>
-          ))}
-          {plan.sessions.length === 0 && <p className="text-xs text-gray-400">No run days in the next 7 days (see the usual run per weekday in Settings).</p>}
-        </div>
+        <span className={cx("rounded-full border px-3 py-1 text-xs font-semibold", mode.tone)}>{mode.label}</span>
       </div>
+      <p className="text-sm text-gray-200">{mode.text}</p>
+      <p className="text-xs leading-snug text-gray-400">
+        Distances come from the km you handled, whether you finished each run and how hard it was. Recalculated every morning.
+      </p>
+      {!enabled && (
+        <ul className="tabular space-y-1.5 text-sm text-gray-300">
+          {plan.sessions.map((r) => (
+            <li key={r.date} className="flex justify-between gap-3">
+              <span>
+                {new Date(r.date + "T12:00:00").toLocaleDateString("en", { weekday: "short" })} {fmtShortDate(r.date)} · {ROLE[r.role] ?? r.role}
+              </span>
+              <span className="font-semibold text-white">{r.distance_km.toFixed(1)} km</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {plan.sessions.length === 0 && <p className="text-xs text-gray-400">No run days in the next 7 days (see the usual run per weekday in Settings).</p>}
 
       <button type="button" onClick={() => setOpen(!open)} className="text-xs font-semibold text-orange-300 hover:text-orange-200">
         {open ? "Hide the reasoning" : "Why these distances?"}

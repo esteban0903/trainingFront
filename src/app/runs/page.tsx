@@ -6,7 +6,6 @@ import { Footprints, Loader2 } from "lucide-react";
 import { fetchPlannedRuns, fetchRecentRunEffort, GymImpact, localISODate, PlannedRun, RecentRunEffort } from "@/lib/api";
 import { PlannedSessionsList, RunSessionsPaste } from "@/components/RunSessions";
 import { RecentRunsEffort } from "@/components/RunEffort";
-import { RunTargetsCard } from "@/components/RunTargets";
 import { RunAutoCard } from "@/components/RunAuto";
 import { ExportWeekButton } from "@/components/RunExport";
 import { useOwner } from "@/lib/owner";
@@ -56,11 +55,11 @@ export default function RunPlanPage() {
         title="Run plan"
         subtitle={
           <>
-            Paste your sessions: the type (easy, intervals, long) is read from the workout and they appear on the{" "}
+            Your next runs with distance, heart rate and pace. They also appear on the{" "}
             <Link href="/" className="font-semibold text-orange-300 hover:text-orange-200">
               calendar
             </Link>
-            . After each run it is compared with your own history and Garmin data, and the next leg/glute day is adjusted.
+            .
           </>
         }
         actions={
@@ -75,14 +74,13 @@ export default function RunPlanPage() {
 
       <RunAutoCard onChanged={load} />
 
-      {owner && <RunSessionsPaste onSaved={load} />}
+      <PlannedSessionsList runs={plannedRows} owner={owner} onChanged={load} />
 
       <RecentRunsEffort runs={recent} impact={impact} />
 
       {message && <p className="text-xs text-gray-300">{message}</p>}
 
-      <RunTargetsCard days={7} />
-      <PlannedSessionsList runs={plannedRows} owner={owner} onChanged={load} />
+      {owner && <RunSessionsPaste onSaved={load} />}
     </div>
   );
 }

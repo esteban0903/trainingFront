@@ -4,12 +4,10 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowUpRight,
   CalendarDays,
   Check,
   CheckCircle2,
   ChevronRight,
-  Dumbbell,
   Footprints,
   HeartPulse,
   PartyPopper,
@@ -29,18 +27,18 @@ import {
   WeekPlanDay,
   WorkoutPushLog,
   WorkoutPushResult,
-  BACKEND_URL,
-  assetUrl,
   fmtShortDate,
-  fmtWeight,
   localISODate,
 } from "@/lib/api";
 import { useOwner } from "@/lib/owner";
 import { InjuryCheckinCard } from "@/components/InjuryCheckin";
+import { ExerciseList } from "@/components/ExerciseTargets";
 import { RunTargetsCard } from "@/components/RunTargets";
+import { FeelToday, heroOf, TodayHero } from "@/components/TodayHero";
+import { WeekReportMini } from "@/components/WeekReport";
 import { fetchInjuries, type Injury as ActiveInjury } from "@/lib/api";
 import RoutineEditor, { EMPTY_ROUTINE, isEdited, toOverrides, type RoutineState } from "@/components/RoutineEditor";
-import { Badge, ErrorState, Notice, PageHeader, SectionHeader, Segmented, Skeleton, Spinner, cx } from "@/components/ui";
+import { ErrorState, Notice, PageHeader, SectionHeader, Segmented, Skeleton, Spinner, cx } from "@/components/ui";
 
 /* Last plan seen on this device, per session choice; only used for the same day. */
 const planKey = (split?: string) => `today-plan:${split || ""}`;
@@ -120,6 +118,13 @@ function TodayContent() {
     window.history.replaceState(null, "", url.toString());
   };
 
+  const backToPlan = () => {
+    setSplit(undefined);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("split");
+    window.history.replaceState(null, "", url.toString());
+  };
+
   const todayLabel = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
   if (error) {
@@ -127,16 +132,14 @@ function TodayContent() {
   }
 
   const plan = data?.plan;
-  const main = plan?.exercises.filter((e) => !e.skipped_last_time) || [];
-  const extra = plan?.exercises.filter((e) => e.skipped_last_time) || [];
-  const selected = data?.splits.find((s) => s.key === data.selected_split);
+  const main = plan?.exercises.filter((e) => !e.skipped_last_time || e.superset) || [];
+  const extra = plan?.exercises.filter((e) => e.skipped_last_time && !e.superset) || [];
   const allDone = !!data && data.pending.length === 0;
   const trainedToday = (data?.trained_today.length || 0) > 0;
 
   return (
     <div className="animate-fadeIn space-y-6">
       <PageHeader
-        eyebrow="Today"
         title={todayLabel}
         subtitle={
           data ? (
@@ -152,73 +155,45 @@ function TodayContent() {
         {/* ---------------- Main column ---------------- */}
         <div className="min-w-0 space-y-5">
           {/* Session card: what to train + how to change it + send to watch */}
-          <section className="card overflow-hidden">
-            <div className="p-4 sm:p-5">
-              {loading && !data ? (
-                <div className="flex items-center gap-4">
-                  <Skeleton className="h-14 w-14" />
-                  <div className="space-y-2">
-                    <Skeleton className="h-3 w-24" />
-                    <Skeleton className="h-6 w-44" />
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center gap-4">
-                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-orange-400/25 bg-orange-500/10 text-3xl">
-                    {plan?.emoji || "🎉"}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="eyebrow text-orange-300">
-                      {data?.mode === "schedule" || data?.mode === "auto"
-                        ? selected?.is_suggested || (!selected && plan?.split === data?.suggested_split)
-                          ? "Today's session"
-                          : data?.rest_day && !selected
-                          ? "Rest day in your week"
-                          : "Your choice"
-                        : selected?.is_suggested
-                        ? trainedToday
-                          ? "Next in your rotation"
-                          : "Up next in your rotation"
-                        : "Your choice"}
-                    </p>
-                    <h2 className="mt-0.5 flex items-center gap-2 truncate text-2xl font-semibold tracking-tight text-white">
-                      {plan?.label || "Rest day"}
-                      {loading && <Spinner className="text-gray-400" />}
-                    </h2>
-                    {plan?.reference_session ? (
-                      <p className="mt-0.5 text-sm text-gray-400">
-                        Last time:{" "}
-                        <Link href={`/activities/${plan.reference_session.activity_id}`} className="font-medium text-gray-200 underline-offset-2 hover:text-orange-300 hover:underline">
-                          {fmtShortDate(plan.reference_session.date)}
-                        </Link>{" "}
-                        ({plan.reference_session.days_ago === 0 ? "today" : `${plan.reference_session.days_ago} days ago`})
-                      </p>
-                    ) : (
-                      plan && <p className="mt-0.5 text-sm text-gray-400">No previous session of this day yet.</p>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+          <section className={cx("hero", `hero-${heroOf(data)}`)}>
+            {data ? (
+              <TodayHero data={data} loading={loading} />
+            ) : (
+              <div className="space-y-3 p-5 sm:p-6">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-9 w-56" />
+                <Skeleton className="h-14 w-full" />
+              </div>
+            )}
+            {data && <FeelToday status={data.day_status ?? null} onChanged={() => load(split)} />}
 
-            {/* Rotation selector */}
-            <div className="border-t border-line bg-canvas/40 p-2.5 sm:p-4">
-              <div className="mb-2 flex items-center justify-between gap-3 px-1">
-                <span className="text-xs font-semibold text-gray-300">{data?.mode === "schedule" ? "Sessions" : "Rotation"}</span>
-                {selected && !selected.is_suggested && data?.suggested_split && (
-                  <button onClick={() => choose(data.suggested_split!)} className="inline-flex items-center gap-1 text-xs font-semibold text-orange-300 hover:text-orange-200">
-                    <RotateCcw className="h-3.5 w-3.5" /> Back to suggested
+            {/* Sessions of the week: tap one to train it today instead */}
+            <div className="border-t border-white/[0.07] bg-canvas/40 p-3 sm:px-6 sm:py-4">
+              <div className="mb-2.5 flex items-center justify-between gap-3 px-1 sm:px-0">
+                <span className="text-sm text-gray-200">{data?.mode === "rotation" ? "Rotation" : "Gym sessions this week"}</span>
+                {split && data && split !== data.suggested_split && (
+                  <button onClick={backToPlan} className="inline-flex items-center gap-1 text-xs font-semibold text-orange-300 hover:text-orange-200">
+                    <RotateCcw className="h-3.5 w-3.5" /> Back to today&apos;s plan
                   </button>
                 )}
               </div>
-              <div className="grid grid-cols-5 gap-1 sm:gap-2" role="radiogroup" aria-label="Choose the session to train">
+              <div
+                className="grid gap-1.5 sm:gap-2"
+                style={{ gridTemplateColumns: `repeat(${Math.min(data?.splits.length || 4, 5)}, minmax(0, 1fr))` }}
+                role="radiogroup"
+                aria-label="Choose the session to train"
+              >
                 {(data?.splits || []).map((s) => (
                   <SplitButton key={s.key} s={s} selected={data?.selected_split === s.key} onPick={() => choose(s.key)} />
                 ))}
-                {!data && [...Array(5)].map((_, i) => <Skeleton key={i} className="h-[72px]" />)}
+                {!data && [...Array(4)].map((_, i) => <Skeleton key={i} className="h-[72px]" />)}
               </div>
-              <p className="mt-2.5 px-1 text-xs text-gray-400">
-                The rotation moves forward one session per day. Pick any other session to train it instead — the rotation continues from there.
+              <p className="mt-2.5 px-1 text-xs text-gray-400 sm:px-0">
+                {data?.mode === "auto"
+                  ? "The app decides which one goes each day from your runs and fatigue. Tap one to see it or train it today."
+                  : data?.mode === "schedule"
+                  ? "Each day has its session. Tap another one to train it today."
+                  : "One session per training day, in order. Tap another one to train it instead."}
               </p>
             </div>
 
@@ -296,7 +271,7 @@ function TodayContent() {
             <section className={cx("space-y-3 transition-opacity", loading && "opacity-50")}>
               <SectionHeader
                 title="Exercises"
-                hint={main.length > 0 ? `${main.length} exercises · targets are based on your last sessions` : undefined}
+                hint={main.length > 0 ? "Tap one to see why it has that target" : undefined}
                 action={
                   isOwner && plan.exercises.length > 0 ? (
                     <button onClick={() => setEditing((v) => !v)} className="btn-ghost">
@@ -312,7 +287,7 @@ function TodayContent() {
                   <RoutineEditor split={plan!.split} plan={plan.exercises} value={routine} onChange={setRoutine} />
                   {isEdited(routine) && (
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-xs text-orange-200">Your changes are sent with &ldquo;Send&rdquo; below.</p>
+                      <p className="text-xs text-orange-200">Your changes are sent with &ldquo;Send&rdquo; above.</p>
                       <button onClick={() => setRoutine(EMPTY_ROUTINE)} className="text-xs font-semibold text-gray-400 underline">
                         Reset
                       </button>
@@ -320,15 +295,13 @@ function TodayContent() {
                   )}
                 </div>
               ) : (
-                main.map((ex) => <ExerciseTarget key={ex.exercise_id} ex={ex} />)
+                <ExerciseList exercises={main} />
               )}
 
               {!editing && extra.length > 0 && (
                 <div className="space-y-2 pt-2">
-                  <p className="eyebrow px-1">Also in this routine · skipped last time</p>
-                  {extra.map((ex) => (
-                    <ExerciseTarget key={ex.exercise_id} ex={ex} compact />
-                  ))}
+                  <p className="px-1 text-sm text-gray-400">Also in this routine, skipped last time</p>
+                  <ExerciseList exercises={extra} compact />
                 </div>
               )}
 
@@ -343,8 +316,9 @@ function TodayContent() {
 
         {/* ---------------- Side column ---------------- */}
         <aside className="space-y-5 lg:sticky lg:top-20">
-          <RunTargetsCard days={3} compact />
-          {data?.week ? <WeekStrip days={data.week} unscheduled={data.unscheduled || []} onChanged={() => load(split)} /> : <Skeleton className="h-44" />}
+                    {data?.week ? <WeekStrip days={data.week} unscheduled={data.unscheduled || []} onChanged={() => load(split)} /> : <Skeleton className="h-44" />}
+          <WeekReportMini />
+          <RunTargetsCard days={7} compact skipToday={heroOf(data) === "run"} />
         </aside>
       </div>
     </div>
@@ -393,120 +367,6 @@ function SplitButton({ s, selected, onPick }: { s: PlanSplit; selected: boolean;
 }
 
 /* ------------------------------------------------------------------ */
-/* Exercise target                                                     */
-/* ------------------------------------------------------------------ */
-function ExerciseTarget({ ex, compact = false }: { ex: PlanExercise; compact?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const sug = ex.suggestion;
-  const last = ex.last;
-  const adj = sug.running_adjustment;
-  const hist = sug.history;
-  const repsLine = last.sets.length ? last.sets.map((s) => s.reps).join(" · ") : "—";
-  const lighter = last.sets.some((s) => s.weight < last.weight);
-
-  const injury = sug.injury_adjustment;
-  const action =
-    sug.action === "SKIP"
-      ? { tone: "rose" as const, text: sug.fatigue_skip ? "Skip (tired)" : "Skip (injury)" }
-      : injury
-      ? { tone: "rose" as const, text: `Injury ~${Math.round((injury.factor ?? 1) * 100)}%` }
-      : sug.action === "INCREASE_WEIGHT"
-      ? { tone: "emerald" as const, text: `+${sug.increment ?? 5} lb` }
-      : sug.action === "RETRY_WEIGHT"
-      ? { tone: "sky" as const, text: "Retry weight" }
-      : sug.action === "DELOAD"
-      ? { tone: "violet" as const, text: "Lighter" }
-      : sug.action === "HOLD"
-      ? { tone: "neutral" as const, text: "Hold" }
-      : { tone: "orange" as const, text: "+1 rep" };
-
-  return (
-    <article className={cx("card", compact ? "p-3 opacity-80" : "p-3.5 sm:p-4")}>
-      <div className="flex items-start gap-3">
-        <Thumb url={ex.image_url} name={ex.name} />
-        <div className="min-w-0 flex-1">
-          <Link href={`/exercises/${ex.exercise_id}`} className="group inline-flex max-w-full items-center gap-1 font-semibold leading-snug text-white hover:text-orange-300">
-            <span className="truncate">{ex.name}</span>
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-gray-500 group-hover:text-orange-300" />
-          </Link>
-          <p className="text-xs text-gray-400">
-            {ex.muscle_group} · last done {fmtShortDate(last.date)}
-          </p>
-        </div>
-        <Badge tone={action.tone}>{action.text}</Badge>
-      </div>
-
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <div className="well px-3 py-2">
-          <span className="eyebrow block">Last time</span>
-          <span className="tabular mt-0.5 block text-lg font-semibold leading-tight text-gray-100">
-            {last.weight > 0 ? `${fmtWeight(last.weight)} lb` : "Bodyweight"}
-          </span>
-          <span className="tabular block truncate text-xs text-gray-400">
-            {repsLine}
-            {lighter ? " *" : ""}
-          </span>
-        </div>
-        <div className="rounded-xl border border-orange-400/30 bg-orange-500/10 px-3 py-2">
-          <span className="eyebrow block text-orange-300">Target today</span>
-          <span className="tabular mt-0.5 block text-lg font-semibold leading-tight text-white">
-            {sug.action === "SKIP" ? "Skip today" : sug.suggested_weight > 0 ? `${fmtWeight(sug.suggested_weight)} lb` : "Bodyweight"}
-          </span>
-          <span className="tabular block truncate text-xs text-orange-200">
-            {sug.action === "SKIP"
-              ? sug.fatigue_skip
-                ? "Very tired: shorter session"
-                : `Injury: ${injury?.label ?? "rest the area"}`
-              : sug.set_plan && sug.set_plan.length
-              ? `${sug.set_plan.map((x) => x.reps).join("-")} reps`
-              : `${sug.suggested_sets} × ${sug.suggested_reps} reps`}
-          </span>
-          {sug.set_plan && sug.set_plan.some((x) => x.weight !== sug.set_plan![0].weight) && (
-            <span className="tabular block truncate text-[11px] text-orange-200/80">
-              last {sug.set_plan.filter((x) => x.weight !== sug.set_plan![0].weight).map((x) => `${fmtWeight(x.weight)}×${x.reps}`).join(", ")}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {adj?.changed && adj.original && (
-        <p className="mt-2 flex items-center gap-1.5 rounded-lg border border-sky-400/20 bg-sky-500/10 px-2.5 py-1.5 text-xs text-sky-200">
-          <Footprints className="h-3.5 w-3.5 shrink-0" />
-          Adjusted for running (was {adj.original.weight > 0 ? `${fmtWeight(adj.original.weight)} lb` : "BW"} × {adj.original.reps})
-        </p>
-      )}
-
-      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="mt-2 text-xs font-semibold text-gray-400 hover:text-gray-200">
-        {open ? "Hide details" : "Why this target?"}
-      </button>
-      {open && (
-        <ul className="mt-1.5 space-y-1 text-xs text-gray-400">
-          {sug.reasons.map((r, i) => (
-            <li key={i}>• {r}</li>
-          ))}
-          {hist && hist.sessions > 1 && (
-            <li className="text-gray-500">
-              Last {hist.sessions} sessions (since {fmtShortDate(hist.since)})
-              {hist.best_weight ? ` · best ${fmtWeight(hist.best_weight)} lb on ${fmtShortDate(hist.best_date)}` : ""}
-              {hist.e1rm_change_pct !== null ? ` · strength ${hist.e1rm_change_pct >= 0 ? "+" : ""}${hist.e1rm_change_pct}%` : ""}
-            </li>
-          )}
-          {hist?.all_time && hist.all_time.sessions > 1 && (
-            <li className="text-gray-500">
-              All time ({hist.all_time.sessions} sessions since {fmtShortDate(hist.all_time.first_date)}): max{" "}
-              {fmtWeight(hist.all_time.max_weight)} lb × {hist.all_time.max_weight_reps} ({fmtShortDate(hist.all_time.max_weight_date)})
-              {" · "}min {fmtWeight(hist.all_time.min_weight)} lb
-            </li>
-          )}
-          {lighter && <li className="text-gray-500">* some sets were done with less weight</li>}
-          {last.warmup_sets > 0 && <li className="text-gray-500">{last.warmup_sets} warm-up sets not counted</li>}
-        </ul>
-      )}
-    </article>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /* Running load banner                                                 */
 /* ------------------------------------------------------------------ */
 const LOAD_TONE = { fresh: "emerald", caution: "amber", fatigued: "orange", heavy: "rose" } as const;
@@ -539,6 +399,10 @@ function LoadBanner({ ctx }: { ctx: LoadContext }) {
 /* ------------------------------------------------------------------ */
 /* Week overview                                                       */
 /* ------------------------------------------------------------------ */
+/** Names that fit in a seventh of a phone screen. */
+const TINY: Record<string, string> = { chest: "Chest", back: "Back", legs: "Legs", glutes: "Glute", shoulders: "Shldr", extra: "Extra" };
+const shortName = (split: string, fallback: string) => (split.includes("+") ? split.split("+").map((k) => (TINY[k] ?? k)[0]).join(" + ") : TINY[split] ?? fallback);
+
 const DAY_SPLITS = [
   { key: "chest", label: "Chest", emoji: "💪" },
   { key: "back", label: "Back", emoji: "🧗" },
@@ -641,11 +505,11 @@ function WeekStrip({ days, unscheduled, onChanged }: { days: WeekPlanDay[]; unsc
             )}
           >
             <span className={cx("text-xs font-semibold", d.is_today ? "text-orange-300" : "text-gray-400")}>{d.weekday.slice(0, 3)}</span>
-            <span className="h-6 text-lg leading-6" title={d.gym ? `${d.gym.short} (${d.gym.status})` : "Rest"}>
+            <span className={cx("h-6 whitespace-nowrap leading-6", d.gym?.split.includes("+") ? "text-xs tracking-tighter" : "text-lg")} title={d.gym ? `${d.gym.short} (${d.gym.status})` : "Rest"}>
               {d.gym ? d.gym.emoji : <span className="text-gray-600">·</span>}
             </span>
-            <span className={cx("max-w-full truncate text-xs", d.gym?.status === "done" ? "font-semibold text-emerald-400" : "text-gray-300")}>
-              {d.gym ? d.gym.short : "Rest"}
+            <span className={cx("max-w-full truncate text-[11px] tracking-tight", d.gym?.status === "done" ? "font-semibold text-emerald-400" : "text-gray-300")}>
+              {d.gym ? shortName(d.gym.split, d.gym.short) : d.run ? "Run" : "Rest"}
             </span>
             <span className="h-4 text-xs leading-4" title={d.run ? `${d.run.label} (${d.run.source})` : ""}>
               {d.run ? d.run.emoji : ""}
@@ -724,7 +588,7 @@ function GarminPush({ split, label, defaultTomorrow, exercises, routine }: { spl
                   {last.status === "SUCCESS" ? <span className="text-emerald-400">✓</span> : <span className="text-rose-400">({last.status.toLowerCase()})</span>}
                 </>
               ) : (
-                "Tomorrow's session is also sent automatically every evening."
+                "Today's session is also sent automatically every morning."
               )}
             </p>
           </div>
@@ -760,32 +624,6 @@ function GarminPush({ split, label, defaultTomorrow, exercises, routine }: { spl
             : result.message}
         </Notice>
       )}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-function Thumb({ url, name }: { url: string | null; name: string }) {
-  if (!url) {
-    return (
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-white/[0.04] text-orange-300">
-        <Dumbbell className="h-5 w-5" />
-      </div>
-    );
-  }
-  return (
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-white p-1">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={assetUrl(url)}
-        alt={name}
-        className="max-h-full max-w-full object-contain"
-        loading="lazy"
-        onError={(e) => {
-          const t = e.currentTarget;
-          if (BACKEND_URL && !t.src.startsWith(BACKEND_URL)) t.src = `${BACKEND_URL}${url}`;
-        }}
-      />
     </div>
   );
 }

@@ -670,6 +670,10 @@ export interface PlanExercise {
   previous: PlanSessionSummary | null;
   weight_change_vs_previous: number | null;
   suggestion: PlanSuggestion;
+  /** triceps + biceps done together at the end */
+  superset?: string | null;
+  /** sessions left out of the target because their weight was impossible (recording error) */
+  weight_alert?: { date: string; weight: number }[] | null;
 }
 
 export interface PlanSplit {
@@ -706,6 +710,9 @@ export interface TodayPlanResponse {
   week?: WeekPlanDay[];
   unscheduled?: string[];
   run_today?: RunEntry | null;
+  /** today's run session (km, minutes, on the watch) */
+  run_session?: PlannedRunChip | null;
+  day_status?: DayStatus | null;
   plan: {
     split: string;
     label: string;
@@ -780,6 +787,56 @@ export async function saveAutoPlan(auto: boolean): Promise<void> {
 }
 
 /** Picks what to train on one date (chest+back, rest...). splits null = back to the usual week. */
+export type DayStatus = "sick" | "sore";
+
+/** How you feel today: sick = the day is off; sore = lighter gym and run. null = back to normal. */
+export async function saveDayStatus(date: string, status: DayStatus | null): Promise<{ warning?: string }> {
+  const res = await apiFetch(`${API_BASE}/plan/status`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ date, status }),
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.detail || "Could not save it");
+  return res.json();
+}
+
+export interface WeekRecovery {
+  sleep_hours: number | null;
+  hrv: number | null;
+  resting_hr: number | null;
+  readiness: number | null;
+}
+
+export interface WeekReport {
+  week_start: string;
+  week_end: string;
+  is_current: boolean;
+  gym: {
+    done: number;
+    planned: number;
+    sessions: { key: string; label: string; emoji: string; done: boolean }[];
+    volume_lb: number;
+    volume_prev_lb: number;
+  };
+  running: {
+    km: number;
+    km_prev: number;
+    planned_km: number;
+    runs: number;
+    days: { date: string; planned_km: number | null; km: number; effort: "easy" | "moderate" | "hard" | null; state: "done" | "missed" | "to_do" | "sick" }[];
+  };
+  progress: { exercise_id: number; name: string; weight: number; reps: number[]; weight_change: number; reps_change: number; up: boolean }[];
+  recovery: { now: WeekRecovery; before: WeekRecovery };
+  status_days: Record<string, DayStatus>;
+  next: { from: string; mode: string; week_km: number; reasons: string[]; runs: { date: string; title: string; km: number }[] } | null;
+}
+
+export async function fetchWeekReport(date?: string): Promise<WeekReport> {
+  const res = await apiFetch(`${API_BASE}/summary/week${date ? `?date=${date}` : ""}`, { cache: "no-store" });
+  if (!res.ok) throw new Error("Could not load the weekly summary");
+  return res.json();
+}
+
 export async function saveDayPlan(date: string, splits: string[] | null): Promise<void> {
   const res = await apiFetch(`${API_BASE}/plan/day`, {
     method: "PUT",

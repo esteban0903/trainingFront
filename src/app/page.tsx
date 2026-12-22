@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
+  BarChart3,
   Calendar as CalendarIcon,
   CalendarDays,
   ChevronLeft,
@@ -30,7 +31,7 @@ import {
 import ManualSessionModal from "@/components/ManualSessionModal";
 import { useOwner } from "@/lib/owner";
 import { VisitorWelcome } from "@/components/OwnerAccess";
-import { ErrorState, PageHeader, Segmented, Skeleton, StatCard, cx } from "@/components/ui";
+import { ErrorState, Notice, PageHeader, Segmented, Skeleton, StatCard, cx } from "@/components/ui";
 
 const SPLIT_EMOJI: Record<string, string> = {
   chest: "🏋️",
@@ -87,6 +88,7 @@ function DashboardContent() {
   const [monthData, setMonthData] = useState<MonthCalendarResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [todayPlan, setTodayPlan] = useState<TodayPlanResponse | null>(null);
   const [manualModal, setManualModal] = useState<{ open: boolean; id?: number | null; date?: string }>({ open: false });
@@ -103,10 +105,12 @@ function DashboardContent() {
   const handleQuickSync = async () => {
     try {
       setSyncing(true);
+      setSyncError(null);
       await triggerGarminSync();
       await loadData(selectedDate, viewMode, activityFilter);
     } catch (err: unknown) {
       console.error("Sync error:", err);
+      setSyncError(err instanceof Error ? err.message : "Garmin did not answer.");
     } finally {
       setSyncing(false);
     }
@@ -195,7 +199,7 @@ function DashboardContent() {
   };
 
   return (
-    <div className="animate-fadeIn space-y-6">
+    <div className="animate-fadeIn flex flex-col gap-6">
       <VisitorWelcome />
 
       <PageHeader
@@ -205,6 +209,9 @@ function DashboardContent() {
         actions={
           owner ? (
             <>
+              <Link href="/week" className="btn-secondary">
+                <BarChart3 className="h-4 w-4" /> Summary
+              </Link>
               <button onClick={handleQuickSync} disabled={syncing} className="btn-secondary" title="Sync latest activities from Garmin Connect">
                 <RefreshCw className={cx("h-4 w-4", syncing && "animate-spin")} />
                 {syncing ? "Syncing…" : "Sync"}
@@ -218,6 +225,12 @@ function DashboardContent() {
         }
       />
 
+      {syncError && (
+        <Notice tone="rose">
+          <strong className="font-semibold">The sync failed:</strong> {syncError}
+        </Notice>
+      )}
+
       {/* Today's suggestion */}
       {todayPlan && (
         <Link
@@ -225,7 +238,7 @@ function DashboardContent() {
           className="card group flex items-center gap-4 p-4 transition-colors hover:border-orange-400/40 sm:p-5"
         >
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-orange-400/25 bg-orange-500/10 text-2xl">
-            {todayPlan.trained_today.length > 0 ? "✅" : todayPlan.suggested_split ? SPLIT_EMOJI[todayPlan.suggested_split] || "🏋️" : "🎉"}
+            {todayPlan.trained_today.length > 0 ? "✅" : todayPlan.suggested_split ? SPLIT_EMOJI[todayPlan.suggested_split] || "🏋️" : todayPlan.day_status === "sick" ? "🤒" : todayPlan.run_session ? "🏃" : "🌙"}
           </span>
           <div className="min-w-0 flex-1">
             <p className="eyebrow flex items-center gap-1.5 text-orange-300">
@@ -236,11 +249,17 @@ function DashboardContent() {
                 ? `Done today: ${todayPlan.trained_today.map((t) => t.name).join(", ")}`
                 : todayPlan.suggested_split
                 ? todayPlan.splits.find((x) => x.key === todayPlan.suggested_split)?.label
-                : "All gym sessions done this week"}
+                : todayPlan.day_status === "sick"
+                ? "Rest and recover"
+                : todayPlan.run_session
+                ? `Run ${todayPlan.run_session.distance_km ?? ""} km`
+                : todayPlan.pending.length === 0
+                ? "All gym sessions done this week"
+                : "Rest day"}
             </p>
             <p className="text-xs text-gray-400">
               {todayPlan.done_count} of {todayPlan.total_splits} gym sessions this week ·{" "}
-              {todayPlan.suggested_split ? "open it to see your weights and reps" : "rest or go for a run"}
+              {todayPlan.suggested_split ? "open it to see your weights and reps" : todayPlan.run_session ? "open it to see your heart rate target" : "open it to see your week"}
             </p>
           </div>
           <div className="hidden items-center gap-1 md:flex">
@@ -326,7 +345,7 @@ function DashboardContent() {
 
       {/* Summary */}
       {activeSummary && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="order-last grid grid-cols-2 gap-3 sm:order-none sm:grid-cols-3 lg:grid-cols-6">
           <StatCard label="Workouts" value={activeSummary.total_workouts} hint={`this ${periodName}`} icon={<ActivityIcon className="h-4 w-4" />} />
           <StatCard
             label="Distance"
@@ -387,6 +406,9 @@ function DashboardContent() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7">
               {weekData.days.map((day) => {
                 const hasActivities = day.activities.length > 0;
+                const planned = todayPlan?.week?.find((d) => d.date === day.date);
+                const didGym = day.activities.some((a) => a.type !== "RUNNING" && a.type !== "MANUAL");
+                const plannedGym = planned?.gym && planned.gym.status !== "done" && !planned.is_past && !didGym && (activityFilter === "all" || activityFilter === "gym") ? planned.gym : null;
                 const showPlanned = !!day.planned_run && activityFilter !== "gym" && activityFilter !== "manual";
                 return (
                   <div
@@ -400,7 +422,7 @@ function DashboardContent() {
                         : "border-line bg-surface/50"
                     )}
                   >
-                    <div className={cx("flex items-center justify-between", (hasActivities || showPlanned) && "mb-3 border-b border-line pb-2")}>
+                    <div className={cx("flex items-center justify-between", (hasActivities || showPlanned || plannedGym) && "mb-3 border-b border-line pb-2")}>
                       <span className={cx("text-xs font-semibold uppercase tracking-wider", day.is_today ? "text-orange-300" : "text-gray-400")}>
                         {day.day_name.slice(0, 3)}
                       </span>
@@ -499,7 +521,18 @@ function DashboardContent() {
                         </Link>
                       )}
 
-                      {!hasActivities && !showPlanned && (
+                      {plannedGym && (
+                        <Link
+                          href={day.is_today ? "/today" : `/today?split=${plannedGym.split}`}
+                          className="block rounded-xl border border-dashed border-orange-400/40 bg-orange-500/[0.04] p-2.5 text-orange-200 transition-colors hover:bg-orange-500/10"
+                          title="Planned gym session"
+                        >
+                          <span className="mb-1 block text-xs font-medium">{plannedGym.emoji} Planned</span>
+                          <h4 className="line-clamp-1 text-sm font-semibold text-white">{plannedGym.short}</h4>
+                        </Link>
+                      )}
+
+                      {!hasActivities && !showPlanned && !plannedGym && (
                         <div className="flex items-center justify-center py-1 text-xs text-gray-500 md:h-20 md:py-0">Rest day</div>
                       )}
                     </div>

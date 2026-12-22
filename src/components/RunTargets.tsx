@@ -22,7 +22,7 @@ const TYPE_TONE: Record<string, string> = {
   race: "border-violet-400/30 bg-violet-500/10 text-violet-200",
 };
 
-function TargetLines({ t }: { t: RunTarget }) {
+export function TargetLines({ t }: { t: RunTarget }) {
   const showHr = t.hr && (t.mode === "hr" || t.mode === "both");
   const showPace = t.pace && (t.mode === "pace" || t.mode === "both");
   return (
@@ -58,22 +58,23 @@ function TargetLines({ t }: { t: RunTarget }) {
 }
 
 /** Next days' runs with HR / pace targets (only while auto targets are on). */
-export function RunTargetsCard({ days = 7, compact = false }: { days?: number; compact?: boolean }) {
+export function RunTargetsCard({ days = 7, compact = false, skipToday = false }: { days?: number; compact?: boolean; skipToday?: boolean }) {
   const [data, setData] = useState<{ enabled: boolean; targets: RunTarget[] } | null>(null);
   useEffect(() => {
     const end = new Date();
     end.setDate(end.getDate() + days - 1);
     fetchRunTargets(localISODate(), localISODate(end)).then(setData).catch(() => setData(null));
   }, [days]);
-  if (!data || !data.enabled || data.targets.length === 0) return null;
   const today = localISODate();
-  const list = compact ? data.targets.slice(0, 3) : data.targets;
+  const targets = data?.enabled ? data.targets.filter((t) => !skipToday || t.date !== today) : [];
+  if (targets.length === 0) return null;
+  const list = compact ? targets.slice(0, 2) : targets;
 
   return (
     <section className="card space-y-3 p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="section-title flex items-center gap-2">
-          <Footprints className="h-4 w-4 text-sky-300" /> Run targets
+          <Footprints className="h-4 w-4 text-sky-300" /> {compact ? "Next runs" : "Run targets"}
         </h2>
         <span className="text-[11px] text-gray-500">from your HR & pace data</span>
       </div>

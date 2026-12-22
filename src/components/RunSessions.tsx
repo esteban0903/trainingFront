@@ -2,13 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { AlertCircle, CalendarClock, CheckCircle2, ClipboardPaste, Eye, Loader2, Pencil, Send, Trash2, Watch, X } from "lucide-react";
+import { TargetLines } from "@/components/RunTargets";
 import { useBackToClose } from "@/lib/useBackClose";
 import {
   fetchAppSettings,
+  fetchAutoRun,
+  fetchRunTargets,
+  localISODate,
   PlannedRun,
   previewRunSessions,
   RunNode,
   RunSession,
+  RunTarget as RunTargets,
   saveRunSessions,
   sendRunSession,
   updateAppSettings,
@@ -59,21 +64,32 @@ export function SessionSteps({ steps, depth = 0 }: { steps: RunNode[]; depth?: n
   );
 }
 
-function SessionCard({ s, footer }: { s: RunSession; footer?: React.ReactNode }) {
+function SessionCard({ s, footer, target, why }: { s: RunSession; footer?: React.ReactNode; target?: RunTargets | null; why?: string[] }) {
   const bad = s.ok === false;
+  const today = s.date === localISODate();
   return (
-    <div className={`rounded-xl border p-3 space-y-2 ${bad ? "border-rose-500/40 bg-rose-500/5" : "border-line-strong bg-canvas"}`}>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-sm font-bold text-white">
-          {fmtDay(s.date)} · {s.title}
-        </span>
-        <span className="text-xs text-gray-400 shrink-0">
-          {s.kind}
-          {s.distance_km ? ` · ${s.distance_km} km` : ""}
-          {s.estimated_minutes ? ` · ~${s.estimated_minutes} min` : ""}
-        </span>
+    <div className={`space-y-3 rounded-2xl border p-4 ${bad ? "border-rose-500/40 bg-rose-500/5" : today ? "border-sky-400/40 bg-sky-500/[0.07]" : "border-line bg-canvas/60"}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-sky-300">{today ? "Today" : fmtDay(s.date)}</p>
+          <p className="mt-0.5 text-base font-semibold leading-snug text-white">{s.title}</p>
+          <p className="text-xs text-gray-400">{target?.label ?? s.kind}</p>
+        </div>
+        {s.distance_km ? (
+          <p className="figure shrink-0 text-3xl">
+            {s.distance_km}
+            <span className="ml-1 text-sm font-medium tracking-normal text-gray-400">km</span>
+          </p>
+        ) : s.estimated_minutes ? (
+          <p className="figure shrink-0 text-3xl">
+            {s.estimated_minutes}
+            <span className="ml-1 text-sm font-medium tracking-normal text-gray-400">min</span>
+          </p>
+        ) : null}
       </div>
-      <SessionSteps steps={s.steps} />
+      {target && <TargetLines t={target} />}
+      {(!target || s.steps.length > 1) && <SessionSteps steps={s.steps} />}
+      {why && why.length > 0 && <p className="text-xs leading-snug text-gray-400">Why this distance: {why.join(" · ")}</p>}
       {s.errors?.map((e, i) => (
         <p key={i} className="text-xs text-rose-300 flex gap-1.5">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
@@ -255,6 +271,19 @@ export function PlannedSessionsList({ runs, owner, onChanged }: { runs: PlannedR
   const [editing, setEditing] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const withSession = runs.filter((r) => r.session);
+  // heart rate / pace of each run and why that distance, on the same card
+  const [targets, setTargets] = useState<Record<string, RunTargets>>({});
+  const [why, setWhy] = useState<Record<string, string[]>>({});
+  useEffect(() => {
+    const end = new Date();
+    end.setDate(end.getDate() + 13);
+    fetchRunTargets(localISODate(), localISODate(end))
+      .then((d) => setTargets(d.enabled ? Object.fromEntries(d.targets.map((t) => [t.date, t])) : {}))
+      .catch(() => undefined);
+    fetchAutoRun()
+      .then((d) => setWhy(d.enabled ? Object.fromEntries(d.plan.sessions.map((x) => [x.date, x.why])) : {}))
+      .catch(() => undefined);
+  }, [runs]);
 
   const remove = async (r: PlannedRun) => {
     const where = r.sent ? " from the app and from your watch" : "";
@@ -302,15 +331,17 @@ export function PlannedSessionsList({ runs, owner, onChanged }: { runs: PlannedR
   if (!withSession.length) return null;
 
   return (
-    <div className="bg-surface rounded-2xl border border-line p-3 sm:p-4 space-y-2">
-      <span className="text-sm font-bold text-white">Sessions this month</span>
+    <section className="card space-y-3 p-4">
+      <h2 className="section-title">Upcoming runs</h2>
       {withSession.map((r) => (
         <SessionCard
           key={r.date}
           s={r.session!}
+          target={targets[r.date]}
+          why={why[r.date]}
           footer={
             owner ? (
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
                 {r.sent ? (
                   <span className="text-xs text-emerald-300 flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5" /> On your watch
@@ -374,7 +405,7 @@ export function PlannedSessionsList({ runs, owner, onChanged }: { runs: PlannedR
           }}
         />
       )}
-    </div>
+    </section>
   );
 }
 

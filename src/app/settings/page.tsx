@@ -144,24 +144,12 @@ export default function SettingsPage() {
         </Notice>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {stat("Stored activities", loading ? "…" : status?.total_activities_stored || 0, "Gym + running", <Database className="h-6 w-6" />, "bg-sky-500/10 text-sky-400")}
-        {stat(
-          "Garmin session",
-          status?.has_tokens ? "Connected" : "Direct login",
-          status?.has_tokens ? "Valid tokens" : "Email / password",
-          <ShieldCheck className="h-6 w-6" />,
-          status?.has_tokens ? "bg-emerald-500/10 text-emerald-400" : "bg-sky-500/10 text-sky-400"
-        )}
-        {stat("Database", "PostgreSQL", "Neon cloud · online", <Server className="h-6 w-6" />, "bg-violet-500/10 text-violet-400")}
-      </div>
-
       <Card>
         <CardHeader
           icon={<Clock className="h-5 w-5" />}
           tone="sky"
           title="Daily synchronization"
-          subtitle="Runs every evening at 7:00 PM (Colombia) and imports new workouts without duplicates."
+          subtitle="Runs every morning (8:00 Monday to Friday, 9:00 on weekends, Colombia time): imports new workouts, updates the plan and sends today's session to the watch."
           action={
             <div className="flex items-center gap-2">
               {owner && (
@@ -223,6 +211,18 @@ export default function SettingsPage() {
       </Card>
 
       <OwnerAccessCard />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {stat("Stored activities", loading ? "…" : status?.total_activities_stored || 0, "Gym + running", <Database className="h-6 w-6" />, "bg-sky-500/10 text-sky-400")}
+        {stat(
+          "Garmin session",
+          status?.has_tokens ? "Connected" : "Direct login",
+          status?.has_tokens ? "Valid tokens" : "Email / password",
+          <ShieldCheck className="h-6 w-6" />,
+          status?.has_tokens ? "bg-emerald-500/10 text-emerald-400" : "bg-sky-500/10 text-sky-400"
+        )}
+        {stat("Database", "PostgreSQL", "Neon cloud · online", <Server className="h-6 w-6" />, "bg-violet-500/10 text-violet-400")}
+      </div>
     </div>
   );
 }

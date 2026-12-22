@@ -11,7 +11,7 @@ type Item = { href: string; label: string; icon: typeof Sparkles; match: (p: str
 
 const ITEMS: Item[] = [
   { href: "/today", label: "Today", icon: Sparkles, match: (p) => p.startsWith("/today") },
-  { href: "/", label: "Calendar", icon: CalendarDays, match: (p) => p === "/" || p.startsWith("/activities") },
+  { href: "/", label: "Calendar", icon: CalendarDays, match: (p) => p === "/" || p.startsWith("/activities") || p.startsWith("/week") },
   { href: "/exercises", label: "Exercises", icon: Dumbbell, match: (p) => p.startsWith("/exercises") },
   { href: "/running", label: "Running", icon: Footprints, match: (p) => p.startsWith("/running") || p.startsWith("/runs") },
   { href: "/injuries", label: "Injuries", icon: HeartPulse, match: (p) => p.startsWith("/injuries") },

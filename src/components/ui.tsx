@@ -270,3 +270,37 @@ export function Notice({ tone = "neutral", icon, children }: { tone?: Tone; icon
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Progress ring                                                       */
+/* ------------------------------------------------------------------ */
+const RING: Partial<Record<Tone, string>> = { orange: "#fb923c", sky: "#38bdf8", emerald: "#34d399", rose: "#fb7185", violet: "#a78bfa", amber: "#fbbf24" };
+
+export function Ring({ value, total, tone = "orange", size = 84, children, label }: { value: number; total: number; tone?: Tone; size?: number; children?: ReactNode; label: string }) {
+  const width = 7;
+  const r = (size - width) / 2;
+  const length = 2 * Math.PI * r;
+  const share = total > 0 ? Math.min(1, value / total) : 0;
+  const color = RING[tone] ?? "#9ca3af";
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={label}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={width} />
+        {share > 0 && (
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke={color}
+            strokeWidth={width}
+            strokeLinecap="round"
+            strokeDasharray={`${length * share} ${length}`}
+            style={{ filter: `drop-shadow(0 0 5px ${color}66)`, transition: "stroke-dasharray 0.6s ease" }}
+          />
+        )}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
+    </div>
+  );
+}

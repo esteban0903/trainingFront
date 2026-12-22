@@ -34,7 +34,7 @@ module.exports = {
         // Surfaces (darkest -> lightest)
         canvas: "#090B10", // page background and "wells" inside cards
         "canvas-2": "#0D1017", // header / nav bars
-        surface: "#12151C", // cards
+        surface: "rgb(18 21 28 / <alpha-value>)", // cards
         "surface-2": "#181C26", // raised / hover / today highlight
         // Hairlines
         line: "rgba(255, 255, 255, 0.07)",

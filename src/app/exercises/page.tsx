@@ -124,6 +124,7 @@ export default function ExercisesPage() {
                     <img
                       src={assetUrl(ex.image_url)}
                       alt={ex.display_name}
+                      loading="lazy"
                       className="max-h-full max-w-full object-contain filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)] group-hover:scale-105 transition-transform"
                       onError={(e) => {
                         const target = e.currentTarget;

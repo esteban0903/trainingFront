@@ -1,5 +1,6 @@
 "use client";
 
+import { Segmented } from "@/components/ui";
 import { ExportWeekButton } from "@/components/RunExport";
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import Link from "next/link";
@@ -46,6 +47,7 @@ import {
 } from "@/lib/api";
 
 const ITEMS_PER_PAGE = 10;
+type Section = "load" | "bests" | "history";
 
 function RunningAnalyticsContent() {
   const searchParams = useSearchParams();
@@ -62,6 +64,7 @@ function RunningAnalyticsContent() {
   const [selectedBracket, setSelectedBracket] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [section, setSection] = useState<Section>(urlBracket ? "bests" : "load");
   const [activeTab, setActiveTab] = useState<"weekly" | "monthly">("weekly");
 
   // Workload Filters
@@ -276,9 +279,9 @@ function RunningAnalyticsContent() {
   );
 
   return (
-    <div className="space-y-8 animate-fadeIn pb-6">
+    <div className="space-y-6 animate-fadeIn pb-6">
       {/* 1. HEADER & OVERVIEW */}
-      <div className="bg-surface p-6 sm:p-8 rounded-2xl border border-line shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="hero hero-run p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
           <p className="eyebrow mb-1.5 flex items-center gap-1.5">
             <Footprints className="h-3.5 w-3.5" />
@@ -289,7 +292,7 @@ function RunningAnalyticsContent() {
 
           <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-gray-400">
             Your performance and weekly workload. Tap a distance (3K, 4K, 5K…) to compare your best efforts, and watch the
-            weekly and monthly load alerts based on the 10% rule.
+            weekly load compared with your usual level (the 4 weeks before).
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Link href="/runs" className="btn-secondary btn-sm">
@@ -302,7 +305,7 @@ function RunningAnalyticsContent() {
         {/* Coach Status Badge */}
         <div className="bg-canvas p-4 rounded-xl border border-line shrink-0 min-w-[240px]">
           <span className="text-xs text-gray-400 font-bold uppercase tracking-wider block mb-1.5">
-            Coach Overload Assessment
+            Running load
           </span>
           <div className="flex items-center gap-2">
             {summary.workload_status === "BALANCED_PROGRESSION" && (
@@ -312,7 +315,7 @@ function RunningAnalyticsContent() {
                   <span className="text-sm font-bold text-emerald-400 block leading-tight">
                     Balanced Load
                   </span>
-                  <span className="text-xs text-gray-400">Low injury risk (≤ 10% surges)</span>
+                  <span className="text-xs text-gray-400">Close to your usual weeks</span>
                 </div>
               </>
             )}
@@ -323,7 +326,7 @@ function RunningAnalyticsContent() {
                   <span className="text-sm font-bold text-amber-400 block leading-tight">
                     Moderate Overload
                   </span>
-                  <span className="text-xs text-gray-400">10-20% weekly increase noted</span>
+                  <span className="text-xs text-gray-400">One recent week well above your usual</span>
                 </div>
               </>
             )}
@@ -334,7 +337,7 @@ function RunningAnalyticsContent() {
                   <span className="text-sm font-bold text-rose-400 block leading-tight">
                     High Injury Risk
                   </span>
-                  <span className="text-xs text-gray-400">&gt;20% consecutive spikes</span>
+                  <span className="text-xs text-gray-400">Several weeks far above your usual</span>
                 </div>
               </>
             )}
@@ -451,6 +454,18 @@ function RunningAnalyticsContent() {
         </div>
       </div>
 
+      <Segmented<Section>
+        label="Section"
+        value={section}
+        onChange={setSection}
+        options={[
+          { value: "load", label: "Weekly load" },
+          { value: "bests", label: "Best times" },
+          { value: "history", label: "All runs" },
+        ]}
+      />
+
+      {section === "bests" && (<>
       {/* 3. DISTANCE BRACKETS CARDS (CLICK TO OPEN POP-UP) */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -530,6 +545,7 @@ function RunningAnalyticsContent() {
           ))}
         </div>
       </div>
+      </>)}
 
       {/* POP-UP MODAL FOR DISTANCE BRACKET RUNS */}
       {modalBracket && typeof document !== "undefined" && createPortal(
@@ -601,6 +617,7 @@ function RunningAnalyticsContent() {
         document.body
       )}
 
+      {section === "load" && (<>
       {/* 4. TRAINING LOAD & WORKLOAD PROGRESSION (WEEKLY & MONTHLY) */}
       <div className="bg-surface p-5 sm:p-7 rounded-2xl border border-line-strong shadow-xl space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
@@ -696,13 +713,13 @@ function RunningAnalyticsContent() {
               </span>
               <div className="flex items-center gap-3">
                 <span className="flex items-center gap-1 text-xs">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> Safe (≤ 10%)
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> Usual
                 </span>
                 <span className="flex items-center gap-1 text-xs">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" /> Moderate (+10-20%)
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" /> Above usual (+25%)
                 </span>
                 <span className="flex items-center gap-1 text-xs">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" /> Overload Surge (&gt;20%)
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" /> Far above (+50%)
                 </span>
               </div>
             </div>
@@ -753,7 +770,8 @@ function RunningAnalyticsContent() {
                 <Zap className="w-4 h-4" />
               </div>
               <div className="text-xs text-gray-300 leading-relaxed">
-                <strong className="text-white">Coach Physiological Note (10% Rule):</strong> Sports science recommends capping weekly running volume increases to 10% – 15% above the previous week. Surges marked in <span className="text-rose-400 font-bold">red</span> represent rapid volume jumps (&gt;20%), which increase stress on joints and connective tissue. Use cross-training or active recovery during weeks immediately following high surges.
+                <strong className="text-white">How to read it:</strong> each week is compared with your usual level, the average of the 4 weeks before it
+                (weeks off count as 0). <span className="text-rose-400 font-bold">Red</span> weeks went far above it: follow them with an easier one.
               </div>
             </div>
           </div>
@@ -856,7 +874,9 @@ function RunningAnalyticsContent() {
           </div>
         )}
       </div>
+      </>)}
 
+      {section === "history" && (<>
       {/* 5. RUNNING SESSION HISTORY TABLE (COMPACT, NO CADENCE/TITLE, PAGINATED MAX 10) */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -999,6 +1019,7 @@ function RunningAnalyticsContent() {
           )}
         </div>
       </div>
+      </>)}
     </div>
   );
 }
