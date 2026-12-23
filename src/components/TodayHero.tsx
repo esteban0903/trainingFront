@@ -121,7 +121,7 @@ function GymHero({ data, loading }: { data: TodayPlanResponse; loading: boolean 
           "No previous session of this day yet."
         )}
       </p>
-      {why.length > 0 && <p className="mt-2 text-sm leading-snug text-gray-300">Why today: {why.join(". ")}.</p>}
+      {why.length > 0 && <p className="mt-2 text-sm leading-snug text-gray-300">Why today: {why.join("; ")}.</p>}
     </div>
   );
 }

@@ -12,12 +12,14 @@ import {
   HeartPulse,
   PartyPopper,
   Pencil,
+  Repeat,
   RotateCcw,
   Watch, TriangleAlert,
 } from "lucide-react";
 import {
   fetchTodayPlan,
   saveDayPlan,
+  DayPlanSaved,
   fetchWorkoutPushes,
   pushWorkoutToGarmin,
   TodayPlanResponse,
@@ -125,6 +127,28 @@ function TodayContent() {
     window.history.replaceState(null, "", url.toString());
   };
 
+  // today's session changed for real: saved in the plan (the week moves around it) and on the watch
+  const [changing, setChanging] = useState(false);
+  const [dayMsg, setDayMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const dayChanged = (saved: DayPlanSaved, isToday: boolean) => {
+    setChanging(false);
+    if (isToday) {
+      const w = saved.watch?.status;
+      setDayMsg(
+        w === "SUCCESS"
+          ? { ok: true, text: "Today's session is changed and on your watch. Sync it before you start." }
+          : w === "REMOVED"
+          ? { ok: true, text: "Today is a rest day now, and the session is off your watch." }
+          : w === "FAILED"
+          ? { ok: false, text: 'Today\'s session is changed, but it did not reach your watch. Use "Send" below.' }
+          : { ok: true, text: "Today's session is changed." }
+      );
+    }
+    if (split) backToPlan();
+    else load();
+  };
+  const todayDay = data?.week?.find((d) => d.is_today);
+
   const todayLabel = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
   if (error) {
@@ -167,6 +191,20 @@ function TodayContent() {
             )}
             {data && <FeelToday status={data.day_status ?? null} onChanged={() => load(split)} />}
 
+            {isOwner && data && todayDay && data.trained_today.length === 0 && (
+              <div className="border-t border-white/[0.07] px-4 py-3 sm:px-6">
+                <button type="button" onClick={() => setChanging((v) => !v)} aria-expanded={changing} className="btn-secondary w-full justify-center sm:w-auto">
+                  <Repeat className="h-4 w-4" /> Change today&apos;s session
+                </button>
+                {dayMsg && !changing && (
+                  <p className={cx("mt-2 text-sm", dayMsg.ok ? "text-emerald-300" : "text-rose-300")} role="status">
+                    {dayMsg.text}
+                  </p>
+                )}
+                {changing && <DayEditor day={todayDay} week={data.week ?? []} onSaved={dayChanged} />}
+              </div>
+            )}
+
             {/* Sessions of the week: tap one to train it today instead */}
             <div className="border-t border-white/[0.07] bg-canvas/40 p-3 sm:px-6 sm:py-4">
               <div className="mb-2.5 flex items-center justify-between gap-3 px-1 sm:px-0">
@@ -190,7 +228,7 @@ function TodayContent() {
               </div>
               <p className="mt-2.5 px-1 text-xs text-gray-400 sm:px-0">
                 {data?.mode === "auto"
-                  ? "The app decides which one goes each day from your runs and fatigue. Tap one to see it or train it today."
+                  ? "The app decides which one goes each day from your runs and fatigue. Tap one to see it."
                   : data?.mode === "schedule"
                   ? "Each day has its session. Tap another one to train it today."
                   : "One session per training day, in order. Tap another one to train it instead."}
@@ -316,7 +354,7 @@ function TodayContent() {
 
         {/* ---------------- Side column ---------------- */}
         <aside className="space-y-5 lg:sticky lg:top-20">
-                    {data?.week ? <WeekStrip days={data.week} unscheduled={data.unscheduled || []} onChanged={() => load(split)} /> : <Skeleton className="h-44" />}
+                    {data?.week ? <WeekStrip days={data.week} unscheduled={data.unscheduled || []} onChanged={dayChanged} /> : <Skeleton className="h-44" />}
           <WeekReportMini />
           <RunTargetsCard days={7} compact skipToday={heroOf(data) === "run"} />
         </aside>
@@ -413,7 +451,7 @@ const DAY_SPLITS = [
 ];
 
 /** Change what one day of this week holds: one session, two combined (chest + back), rest, or the usual. */
-function DayEditor({ day, onSaved }: { day: WeekPlanDay; onSaved: () => void }) {
+function DayEditor({ day, week, onSaved }: { day: WeekPlanDay; week: WeekPlanDay[]; onSaved: (saved: DayPlanSaved, isToday: boolean) => void }) {
   const current = day.override ?? (day.gym ? day.gym.split.split("+") : []);
   const [picked, setPicked] = useState<string[]>(current);
   const [busy, setBusy] = useState(false);
@@ -431,8 +469,7 @@ function DayEditor({ day, onSaved }: { day: WeekPlanDay; onSaved: () => void }) 
     setBusy(true);
     setErr(null);
     try {
-      await saveDayPlan(day.date, splits);
-      onSaved();
+      onSaved(await saveDayPlan(day.date, splits, day.is_today), day.is_today);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not save");
     } finally {
@@ -440,11 +477,32 @@ function DayEditor({ day, onSaved }: { day: WeekPlanDay; onSaved: () => void }) 
     }
   };
 
+  // sessions planned for other days of the week: one tap brings them to this day
+  const others = week.filter((d) => !d.is_past && d.date !== day.date && d.gym?.status === "suggested" && d.gym.split !== day.gym?.split);
+
   return (
     <div className="mt-3 rounded-xl border border-line-strong bg-canvas p-3">
       <p className="text-xs font-semibold text-white">{day.weekday}: what do you train?</p>
-      {!!day.why?.length && !day.override && <p className="mt-1 text-xs leading-snug text-gray-300">Why {day.gym?.short}: {day.why.join(". ")}.</p>}
-      <p className="mt-0.5 text-xs text-gray-400">Pick one session, or two to do them together (e.g. Chest + Back).</p>
+      {!!day.why?.length && !day.override && <p className="mt-1 text-xs leading-snug text-gray-300">Why {day.gym?.short}: {day.why.join("; ")}.</p>}
+      {others.length > 0 && (
+        <div className="mt-2.5 space-y-1.5">
+          {others.map((o) => (
+            <button
+              key={o.date}
+              type="button"
+              disabled={busy}
+              onClick={() => save(o.gym!.split.split("+"))}
+              className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-orange-400/40 bg-orange-500/10 px-3 py-2 text-left text-sm hover:bg-orange-500/15"
+            >
+              <span className="font-semibold text-white">
+                {o.gym!.emoji} {o.gym!.short}
+              </span>
+              <span className="text-xs text-orange-200">bring it from {o.weekday.slice(0, 3)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="mt-2.5 text-xs text-gray-400">Pick one session, or two to do them together (e.g. Chest + Back).</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {DAY_SPLITS.map((s) => (
           <button
@@ -469,13 +527,19 @@ function DayEditor({ day, onSaved }: { day: WeekPlanDay; onSaved: () => void }) 
             Back to the usual week
           </button>
         )}
+        {busy && (
+          <span className="inline-flex items-center gap-1.5 text-xs text-gray-300">
+            <Spinner className="h-3.5 w-3.5" /> {day.is_today ? "Saving and updating your watch" : "Saving"}
+          </span>
+        )}
         {err && <span className="text-xs text-rose-300">{err}</span>}
       </div>
+      {day.is_today && <p className="mt-2 text-xs text-gray-400">It replaces today&apos;s session on your watch, and the rest of the week is planned again.</p>}
     </div>
   );
 }
 
-function WeekStrip({ days, unscheduled, onChanged }: { days: WeekPlanDay[]; unscheduled: string[]; onChanged: () => void }) {
+function WeekStrip({ days, unscheduled, onChanged }: { days: WeekPlanDay[]; unscheduled: string[]; onChanged: (saved: DayPlanSaved, isToday: boolean) => void }) {
   const [editDate, setEditDate] = useState<string | null>(null);
   const editing = days.find((d) => d.date === editDate);
   return (
@@ -518,18 +582,24 @@ function WeekStrip({ days, unscheduled, onChanged }: { days: WeekPlanDay[]; unsc
           </button>
         ))}
       </div>
+      {editing?.gym?.status === "suggested" && !editing.is_today && (
+        <Link href={`/plan?date=${editing.date}&split=${encodeURIComponent(editing.gym.split)}`} className="btn-primary mt-3 w-full justify-center">
+          See {editing.gym.short} exercises <ChevronRight className="h-4 w-4" />
+        </Link>
+      )}
       {editing && (
         <DayEditor
           key={editing.date + JSON.stringify(editing.override)}
           day={editing}
-          onSaved={() => {
+          week={days}
+          onSaved={(saved, isToday) => {
             setEditDate(null);
-            onChanged();
+            onChanged(saved, isToday);
           }}
         />
       )}
       <p className="mt-3 text-xs text-gray-400">
-        Gym session on top, run below: 🟢 easy · 🔴 intervals · 🟠 tempo · 🔵 long · 🏁 race. Tap a day to change it (blue = changed this week).
+        Gym session on top, run below: 🟢 easy · 🔴 intervals · 🟠 tempo · 🔵 long · 🏁 race. Tap a day to see its exercises or change it (blue = changed this week).
       </p>
       {unscheduled.length > 0 && <p className="mt-1.5 text-xs text-amber-300">Not enough days left for: {unscheduled.join(", ")}</p>}
     </section>

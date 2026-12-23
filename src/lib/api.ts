@@ -839,13 +839,20 @@ export async function fetchWeekReport(date?: string): Promise<WeekReport> {
   return res.json();
 }
 
-export async function saveDayPlan(date: string, splits: string[] | null): Promise<void> {
+export interface DayPlanSaved {
+  /** only when today was changed: what happened on the watch */
+  watch: { status: "SUCCESS" | "FAILED" | "SKIPPED" | "REMOVED"; message?: string; workout_name?: string } | null;
+}
+
+/** syncWatch (today only): the new session replaces the old one on the watch. */
+export async function saveDayPlan(date: string, splits: string[] | null, syncWatch = false): Promise<DayPlanSaved> {
   const res = await apiFetch(`${API_BASE}/plan/day`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ date, splits }),
+    body: JSON.stringify({ date, splits, sync_watch: syncWatch }),
   });
   if (!res.ok) throw new Error((await res.json().catch(() => null))?.detail || "Could not save the day");
+  return res.json();
 }
 
 /** Local calendar date (YYYY-MM-DD) of the device, not UTC. */

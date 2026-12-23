@@ -578,7 +578,7 @@ function DashboardContent() {
 
                       {plannedGym && (
                         <Link
-                          href={day.is_today ? "/today" : `/today?split=${plannedGym.split}`}
+                          href={day.is_today ? "/today" : `/plan?date=${day.date}&split=${encodeURIComponent(plannedGym.split)}`}
                           className="block rounded-xl border border-dashed border-orange-400/40 bg-orange-500/[0.04] p-2.5 text-orange-200 transition-colors hover:bg-orange-500/10"
                           title="Planned gym session"
                         >
@@ -625,6 +625,8 @@ function DashboardContent() {
                   <div className="grid grid-cols-7 gap-1 sm:gap-2">
                     {week.map((day) => {
                       const hasActivities = day.activities.length > 0;
+                      const plan = activityFilter === "all" || activityFilter === "gym" ? todayPlan?.week?.find((d) => d.date === day.date) : undefined;
+                      const plannedGym = plan?.gym?.status === "suggested" && !plan.is_past ? plan.gym : null;
                       return (
                         <div
                           key={day.date}
@@ -718,6 +720,16 @@ function DashboardContent() {
                                 <RunCell km={day.planned_run.distance_km} />
                               </Link>
                             )}
+                            {plannedGym && (
+                              <Link
+                                href={day.is_today ? "/today" : `/plan?date=${day.date}&split=${encodeURIComponent(plannedGym.split)}`}
+                                className="block w-full rounded-md border border-dashed border-orange-400/40 bg-orange-500/[0.04] p-1 text-center text-xs font-medium text-orange-200 transition-colors hover:bg-orange-500/10 sm:p-1.5 sm:text-left"
+                                title={`Planned: ${plannedGym.short}`}
+                              >
+                                <span className="leading-snug">{plannedGym.emoji}</span>
+                                <span className="hidden sm:ml-1 sm:inline">{plannedGym.short}</span>
+                              </Link>
+                            )}
                           </div>
                         </div>
                       );
@@ -726,7 +738,7 @@ function DashboardContent() {
                   </div>
                 ))}
               </div>
-              <p className="px-1 pt-1 text-xs text-gray-400">Blue numbers are km. A dashed border is a run still planned.</p>
+              <p className="px-1 pt-1 text-xs text-gray-400">Blue numbers are km. A dashed border is still planned: tap a gym day to see its exercises. Gym is planned one week at a time.</p>
             </div>
           )}
         </section>
