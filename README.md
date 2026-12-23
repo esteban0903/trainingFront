@@ -1,45 +1,55 @@
-# Garmin Training Analytics - Frontend
+![Abro la app y ya sé qué hacer hoy](docs/portada.png)
 
-Modern, mobile-responsive Next.js web application for visualizing and tracking Garmin workouts (running, gym/strength training, exercise history, 1RM progression, and calendar views).
+# Mi app de entrenamiento
 
-## 🚀 Features
+Mi reloj guardaba todo lo que entrenaba, pero pensar seguía siendo trabajo mío: qué toca hoy, cuánto peso poner, si conviene descansar. Esta app lo decide con mis datos y me explica por qué.
 
-- **Dual Calendar Views**: Switch between Weekly view (detailed workout list) and Monthly view (compact calendar grid with running distance badges and gym workout indicators).
-- **Activity Filter**: Filter by "All", "Running", or "Gym".
-- **Dynamic Metrics**:
-  - Running: Total weekly/monthly mileage, pace, elevation, split breakdowns.
-  - Strength: Training days, total volume (lbs), sets, reps, weight progression, and exercise history.
-- **Exercise Library**: Searchable database of 33+ strength exercises with illustrations and progress charts.
-- **Mobile Optimized**: Designed for mobile browsers and touch devices.
-- **100% English Localization**.
+**[Ver la app con mis datos reales](https://training-front-drab.vercel.app)** (solo lectura) · [El cerebro de la app: backend](https://github.com/esteban0903/trainingBack)
 
-## 🛠️ Tech Stack
+## Qué puedo hacer con ella
 
-- **Framework**: Next.js 15 (App Router, React 19)
-- **Styling**: Tailwind CSS, Lucide React icons
-- **Charts**: Recharts
+| | |
+|---|---|
+| **Hoy** | Ver la sesión, los pesos y el motivo de cada uno |
+| **¿Cómo te sientes?** | Avisar que estoy adolorido o enfermo, y el plan se ajusta |
+| **Cambiar la sesión** | Traer otra del resto de la semana si hoy no me sirve la que toca |
+| **Calendario** | Ver gym y kilómetros juntos, lo hecho y lo planeado |
+| **Progreso** | Seguir el peso de cada ejercicio desde el primer día |
+| **Correr** | Ver ritmo, carga semanal y mejores marcas |
 
-## ⚙️ Environment Variables
+## Gym
 
-Copy `.env.example` to `.env.local` or configure in your deployment platform:
+![Peso y repeticiones para cada serie](docs/gym.png)
 
-```env
-NEXT_PUBLIC_API_URL=https://your-backend.onrender.com/api
-```
+## Calendario
 
-## 📦 Getting Started
+![Gym y trotes en un mismo mes](docs/calendario.png)
+
+## Quién puede cambiar qué
+
+Cualquiera con el link puede mirar. Solo mis dispositivos vinculados pueden cambiar algo, y quien lo controla es el backend, no la pantalla.
+
+## Por dentro
+
+Next.js 15, React 19, TypeScript, Tailwind CSS y Recharts. Se instala en el celular como una app (PWA) y está desplegada en Vercel.
+
+<details>
+<summary><b>Correrla en tu computador</b></summary>
+
+Necesitas Node 20 o superior y el [backend](https://github.com/esteban0903/trainingBack) corriendo.
 
 ```bash
-# Install dependencies
 npm install
-
-# Run development server
+cp .env.example .env.local   # NEXT_PUBLIC_API_URL=http://localhost:8000/api
 npm run dev
-
-# Build for production
-npm run build
-
-# Start production server
-npm run start
 ```
 
+Abre http://localhost:3000.
+
+**App de Android (opcional):** `build-apk.bat` genera `dist/training.apk`. Necesita JDK 21 y el SDK de Android.
+
+</details>
+
+---
+
+Proyecto personal e independiente, sin relación con Garmin. No reemplaza a un entrenador ni a un médico.
